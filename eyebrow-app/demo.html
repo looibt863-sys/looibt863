@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eyebrow Design Studio 12</title>
+    <!-- Face detection library - simplified approach -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .app {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .app-header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .app-header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .app-header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .app-main {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        .control-section {
+            flex: 0 0 300px;
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .photo-section {
+            flex: 1;
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .gallery-section {
+            flex: 0 0 280px;
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .photo-canvas-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .canvas-wrapper {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        #photoCanvas {
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        #photoCanvas:hover {
+            border-color: #667eea;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+
+        .upload-controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .upload-btn, .clear-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .clear-btn {
+            background: #f44336;
+            color: white;
+        }
+
+        .clear-btn:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+        }
+
+        .eyebrow-gallery h3 {
+            margin-bottom: 25px;
+            color: #333;
+            font-size: 1.5rem;
+            text-align: center;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .eyebrow-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .eyebrow-item {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .eyebrow-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+
+        .eyebrow-item.selected {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #667eea20, #764ba220);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .eyebrow-preview {
+            background: white;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 40px;
+        }
+
+        .eyebrow-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #333;
+            margin: 0;
+        }
+
+        .control-panel {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #e9ecef;
+        }
+
+        .control-panel h3 {
+            margin: 0 0 20px 0;
+            color: #333;
+            font-size: 1.3rem;
+            text-align: center;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+            font-size: 14px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .slider {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+        }
+
+        .slider-value {
+            min-width: 50px;
+            text-align: center;
+            font-weight: 600;
+            color: #667eea;
+            font-size: 14px;
+        }
+
+        .angle-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .angle-btn {
+            padding: 8px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            background: white;
+            color: #333;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .angle-btn:hover {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+            transform: translateY(-1px);
+        }
+
+        .angle-btn:active {
+            transform: translateY(0);
+        }
+
+        .angle-display {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .position-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .position-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .position-label {
+            min-width: 70px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        @media (max-width: 768px) {
+            .app-main {
+                flex-direction: column;
+            }
+            
+            .control-section,
+            .photo-section,
+            .gallery-section {
+                flex: none;
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="app-header">
+            <h1>Eyebrow Design Studio 12</h1>
+            <p>Upload your photo and try different eyebrow styles</p>
+        </header>
+        
+        <main class="app-main">
+            <div class="control-section">
+                <div class="control-panel" id="controlPanel" style="display: none;">
+                    <h3>Adjustment Controls</h3>
+                    
+                    <div class="control-group">
+                        <label>Auto-Detect Face</label>
+                        <div class="slider-container">
+                            <button class="upload-btn" onclick="detectFace()" id="detectBtn" style="display: none; width: 100%; margin-bottom: 10px;">
+                                🔍 Auto-Detect Eyebrows
+                            </button>
+                            <button class="angle-btn" onclick="toggleLandmarks()" id="landmarksBtn" style="display: none; width: 100%; margin-bottom: 5px; font-size: 10px;">
+                                Show Landmarks
+                            </button>
+                            <div id="detectionStatus" style="font-size: 12px; color: #666; text-align: center;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Custom Eyebrow Drawing</label>
+                        <div class="slider-container" style="flex-direction: column; gap: 10px;">
+                            <button class="upload-btn" onclick="toggleDrawingMode()" id="drawBtn" style="display: none; width: 100%; margin-bottom: 5px;">
+                                ✏️ Draw Custom Eyebrow
+                            </button>
+                            <button class="angle-btn" onclick="clearCustomDrawing()" id="clearDrawBtn" style="display: none; width: 100%; margin-bottom: 5px; background: #f44336;">
+                                Clear Drawing
+                            </button>
+                            <button class="angle-btn" onclick="undoLastStroke()" id="undoBtn" style="display: none; width: 100%; margin-bottom: 5px; background: #ff9800;">
+                                ↶ Undo Last Stroke
+                            </button>
+                            <button class="angle-btn" onclick="saveCustomTemplate()" id="saveTemplateBtn" style="display: none; width: 100%; background: #4caf50;">
+                                💾 Save as Template
+                            </button>
+                            <!-- Add button to clear all custom templates -->
+                            <button class="angle-btn" onclick="clearAllCustomTemplates()" id="clearAllTemplatesBtn" style="display: none; width: 100%; margin-top: 5px; background: #9c27b0;">
+                                🗑️ Clear All Custom Templates
+                            </button>
+                            <div id="drawingStatus" style="font-size: 12px; color: #666; text-align: center;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Distance Between Eyebrows</label>
+                        <div class="slider-container">
+                            <input type="range" min="-50" max="200" value="100" class="slider" id="distanceSlider">
+                            <span class="slider-value" id="distanceValue">100px</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Eyebrow Position</label>
+                        <div class="position-controls">
+                            <div class="position-row">
+                                <span class="position-label">Height:</span>
+                                <div class="slider-container">
+                                    <input type="range" min="0" max="250" value="80" class="slider" id="eyebrowHeightSlider">
+                                    <span class="slider-value" id="eyebrowHeightValue">80px</span>
+                                </div>
+                            </div>
+                            <div class="position-row">
+                                <span class="position-label">Left-Right:</span>
+                                <div class="slider-container">
+                                    <input type="range" min="-50" max="50" value="0" class="slider" id="eyebrowPositionSlider">
+                                    <span class="slider-value" id="eyebrowPositionValue">0px</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Eyebrow Angle (Butterfly Wings)</label>
+                        <div class="slider-container">
+                            <input type="range" min="-30" max="30" value="0" class="slider" id="eyebrowAngleSlider">
+                            <span class="slider-value" id="eyebrowAngleValue">0°</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Eyebrow Size</label>
+                        <div class="slider-container">
+                            <input type="range" min="0.0" max="2" step="0.02" value="1" class="slider" id="scaleSlider">
+                            <span class="slider-value" id="scaleValue">100%</span>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Eyebrow Thickness</label>
+                        <div class="slider-container">
+                            <input type="range" min="0.1" max="6" step="0.1" value="1" class="slider" id="thicknessSlider">
+                            <span class="slider-value" id="thicknessValue">1.0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="photo-section">
+                <div class="photo-canvas-container">
+                    <h3>Photo Editor</h3>
+                    <div class="canvas-wrapper">
+                        <canvas id="photoCanvas" width="600" height="400"></canvas>
+                    </div>
+                    <div class="upload-controls">
+                        <input type="file" id="fileInput" accept="image/*" style="display: none;">
+                        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                            Upload Photo
+                        </button>
+                        <button class="clear-btn" onclick="clearPhoto()" id="clearBtn" style="display: none;">
+                            Clear Photo
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="gallery-section">
+                <div class="eyebrow-gallery">
+                    <h3>Eyebrow Templates</h3>
+                    <div class="eyebrow-grid" id="eyebrowGrid">
+                        <!-- Eyebrow templates will be generated here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let uploadedPhoto = null;
+        let selectedEyebrow = null;
+        let faceDetector = null;
+        let isDetectionReady = false;
+        let detectedFace = null;
+        let isDrawingMode = false;
+        let isDrawing = false;
+        let currentDrawPath = [];
+        let customEyebrowPaths = [];
+        let customTemplates = [];
+        let drawingHistory = []; // Store history for undo
+        let photoBounds = { x: 0, y: 0, width: 0, height: 0 }; // Photo boundary constraints
+        let settings = {
+            distance: 100,
+            leftY: 80,
+            rightY: 80,
+            leftAngle: 0,
+            rightAngle: 0,
+            scale: 1,
+            positionX: 0,  // Left-right position adjustment
+            thickness: 1   // Eyebrow thickness adjustment
+        };
+
+        const canvas = document.getElementById('photoCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Eyebrow templates
+        const eyebrowTemplates = [
+            { id: 1, name: 'Natural Arch', type: 'natural' },
+            { id: 2, name: 'Bold Straight', type: 'straight' },
+            { id: 3, name: 'High Arch', type: 'high-arch' },
+            { id: 4, name: 'Soft Curve', type: 'soft' },
+            { id: 5, name: 'Angular', type: 'angular' },
+            { id: 6, name: 'Feathered', type: 'feathered' },
+            { id: 7, name: 'Newstyle', type: 'newstyle' },
+            { id: 8, name: 'Custome1', type: 'custome1' },
+            { id: 9, name: 'Softturn', type: 'softturn' },
+            { id: 10, name: 'Mooncurse', type: 'mooncurse' },
+            { id: 11, name: 'Flat', type: 'flat' },
+            { id: 12, name: 'MoonCurve', type: 'mooncurve' },
+            { id: 13, name: 'SwordCurve', type: 'swordcurve' },
+        ];
+
+
+        // Load custom templates from localStorage if available
+        function loadCustomTemplates() {
+            try {
+                const savedTemplates = localStorage.getItem('eyebrowCustomTemplates');
+                if (savedTemplates) {
+                    //console.log('Found saved templates:', savedTemplates);
+                    const parsedTemplates = JSON.parse(savedTemplates);
+                    //console.log('Parsed templates:', parsedTemplates);
+                    // Add custom templates to the main templates array
+                    parsedTemplates.forEach(template => {
+                        if (template.type === 'custom') {
+                            console.log('Loading custom template:', template);
+                            eyebrowTemplates.push(template);
+                            customTemplates.push(template);
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading custom templates:', error);
+            }
+        }
+
+        // Save custom templates to localStorage
+        function saveCustomTemplates() {
+            try {
+                localStorage.setItem('eyebrowCustomTemplates', JSON.stringify(customTemplates));
+            } catch (error) {
+                console.error('Error saving custom templates:', error);
+            }
+        }
+
+        // Initialize the application
+        async function init() {
+            loadCustomTemplates(); // Load custom templates first
+            createEyebrowGallery();
+            setupEventListeners();
+            drawCanvas();
+            await initializeFaceDetection();
+        }
+
+        // Initialize face detection
+        async function initializeFaceDetection() {
+            try {
+                updateDetectionStatus('Loading face detection model...');
+                
+                // Wait for TensorFlow to be ready
+                await tf.ready();
+                
+                // Load BlazeFace model (more reliable and lighter)
+                faceDetector = await blazeface.load();
+                
+                isDetectionReady = true;
+                updateDetectionStatus('Face detection ready!');
+                console.log('BlazeFace model loaded successfully');
+            } catch (error) {
+                console.error('Error loading face detection model:', error);
+                updateDetectionStatus('Face detection unavailable - using manual positioning');
+                // Enable manual positioning as fallback
+                enableManualPositioning();
+            }
+        }
+
+        // Enable manual positioning as fallback
+        function enableManualPositioning() {
+            // Show a simple positioning guide
+            updateDetectionStatus('Manual positioning enabled - adjust sliders below');
+            
+            // Set default eyebrow positions for typical face proportions
+            if (uploadedPhoto) {
+                const { width, height } = calculateImageSize(uploadedPhoto, canvas.width, canvas.height);
+                const centerX = canvas.width / 2;
+                const eyeLevel = canvas.height * 0.4; // Typical eye level
+                
+                // Set reasonable default positions
+                settings.distance = width * 0.25; // 25% of image width
+                settings.leftY = eyeLevel;
+                settings.rightY = eyeLevel;
+                settings.positionX = 0;
+                
+                updateSliderValues();
+                drawCanvas();
+            }
+        }
+
+        // Update detection status
+        function updateDetectionStatus(message) {
+            const statusElement = document.getElementById('detectionStatus');
+            if (statusElement) {
+                statusElement.textContent = message;
+            }
+        }
+
+        // Detect face and eyebrows
+        async function detectFace() {
+            if (!uploadedPhoto || !isDetectionReady) {
+                updateDetectionStatus('Please upload a photo first');
+                return;
+            }
+
+            try {
+                updateDetectionStatus('Detecting face...');
+                
+                // Create a temporary canvas for face detection
+                const tempCanvas = document.createElement('canvas');
+                const tempCtx = tempCanvas.getContext('2d');
+                
+                // Set canvas size to match the displayed image
+                const { width, height } = calculateImageSize(uploadedPhoto, canvas.width, canvas.height);
+                tempCanvas.width = width;
+                tempCanvas.height = height;
+                
+                // Draw the image to the temporary canvas
+                tempCtx.drawImage(uploadedPhoto, 0, 0, width, height);
+                
+                // Detect faces using BlazeFace
+                const predictions = await faceDetector.estimateFaces(tempCanvas, false);
+                
+                if (predictions.length > 0) {
+                    const face = predictions[0];
+                    detectedFace = face;
+                    
+                    // Calculate eyebrow positions based on face bounding box
+                    const eyebrowPositions = calculateEyebrowPositionsFromFace(face, width, height);
+                    
+                    if (eyebrowPositions) {
+                        // Update eyebrow positions
+                        updateEyebrowPositionsFromDetection(eyebrowPositions, width, height);
+                        updateDetectionStatus('Face detected! Eyebrows positioned automatically.');
+                        
+                        // Show detection and landmarks buttons after successful detection
+                        document.getElementById('detectBtn').style.display = 'block';
+                        document.getElementById('landmarksBtn').style.display = 'block';
+                        
+                        // Redraw canvas with new positions
+                        drawCanvas();
+                    } else {
+                        updateDetectionStatus('Face detected but could not estimate eyebrow positions');
+                    }
+                } else {
+                    updateDetectionStatus('No face detected. Please try a clearer photo.');
+                }
+            } catch (error) {
+                console.error('Face detection error:', error);
+                updateDetectionStatus('Detection failed. Please try again.');
+            }
+        }
+
+        // Calculate eyebrow positions from face detection (simplified approach)
+        function calculateEyebrowPositionsFromFace(face, imageWidth, imageHeight) {
+            try {
+                // BlazeFace returns bounding box and key points
+                const [x1, y1, x2, y2] = face.topLeft.concat(face.bottomRight);
+                
+                const faceWidth = x2 - x1;
+                const faceHeight = y2 - y1;
+                const centerX = x1 + faceWidth / 2;
+                
+                // Calculate eyebrow positions based on facial proportions
+                // Eyebrows are typically about 1/3 down from top of face
+                const eyebrowY = y1 + faceHeight * 0.25;
+                
+                // Eyebrows are typically about 1/4 of face width apart
+                const eyebrowDistance = faceWidth * 0.5;
+                
+                const leftEyebrowX = centerX - eyebrowDistance / 2;
+                const rightEyebrowX = centerX + eyebrowDistance / 2;
+                
+                return {
+                    left: { x: leftEyebrowX, y: eyebrowY },
+                    right: { x: rightEyebrowX, y: eyebrowY },
+                    distance: eyebrowDistance,
+                    centerX: centerX
+                };
+            } catch (error) {
+                console.error('Error calculating eyebrow positions:', error);
+                return null;
+            }
+        }
+        
+        // Update eyebrow positions from detection results
+        function updateEyebrowPositionsFromDetection(eyebrowPositions, imageWidth, imageHeight) {
+            // Calculate the scale factor between detection canvas and display canvas
+            const displayedImageSize = calculateImageSize(uploadedPhoto, canvas.width, canvas.height);
+            const offsetX = (canvas.width - displayedImageSize.width) / 2;
+            const offsetY = (canvas.height - displayedImageSize.height) / 2;
+            
+            // Scale positions to match displayed image coordinates
+            const scaleX = displayedImageSize.width / imageWidth;
+            const scaleY = displayedImageSize.height / imageHeight;
+            
+            const leftEyebrowPos = {
+                x: eyebrowPositions.left.x * scaleX + offsetX,
+                y: eyebrowPositions.left.y * scaleY + offsetY
+            };
+            
+            const rightEyebrowPos = {
+                x: eyebrowPositions.right.x * scaleX + offsetX,
+                y: eyebrowPositions.right.y * scaleY + offsetY
+            };
+            
+            // Update settings with detected positions
+            settings.distance = eyebrowPositions.distance * scaleX;
+            settings.leftY = leftEyebrowPos.y;
+            settings.rightY = rightEyebrowPos.y;
+            
+            // Calculate position offset (horizontal centering adjustment)
+            const detectedCenterX = eyebrowPositions.centerX * scaleX + offsetX;
+            const canvasCenterX = canvas.width / 2;
+            settings.positionX = detectedCenterX - canvasCenterX;
+            
+            // Update UI sliders to reflect new values
+            updateSliderValues();
+        }
+        
+        // Update slider values in the UI
+        function updateSliderValues() {
+            // Update distance slider
+            const distanceSlider = document.getElementById('distanceSlider');
+            const distanceValue = document.getElementById('distanceValue');
+            if (distanceSlider && distanceValue) {
+                distanceSlider.value = settings.distance;
+                distanceValue.textContent = Math.round(settings.distance) + 'px';
+            }
+            
+            // Update height slider (use average of left and right)
+            const heightSlider = document.getElementById('eyebrowHeightSlider');
+            const heightValue = document.getElementById('eyebrowHeightValue');
+            if (heightSlider && heightValue) {
+                const avgHeight = (settings.leftY + settings.rightY) / 2;
+                heightSlider.value = avgHeight;
+                heightValue.textContent = Math.round(avgHeight) + 'px';
+            }
+            
+            // Update position slider
+            const positionSlider = document.getElementById('eyebrowPositionSlider');
+            const positionValue = document.getElementById('eyebrowPositionValue');
+            if (positionSlider && positionValue) {
+                positionSlider.value = settings.positionX;
+                positionValue.textContent = Math.round(settings.positionX) + 'px';
+            }
+        }
+
+        // Calculate and update photo boundaries
+        function updatePhotoBounds() {
+            if (!uploadedPhoto) {
+                photoBounds = { x: 0, y: 0, width: 0, height: 0 };
+                return;
+            }
+            
+            const { width, height } = calculateImageSize(uploadedPhoto, canvas.width, canvas.height);
+            photoBounds = {
+                x: (canvas.width - width) / 2,
+                y: (canvas.height - height) / 2,
+                width: width,
+                height: height
+            };
+        }
+        
+        // Check if point is within photo bounds
+        function isPointInPhotoBounds(x, y) {
+            return x >= photoBounds.x && 
+                   x <= photoBounds.x + photoBounds.width &&
+                   y >= photoBounds.y && 
+                   y <= photoBounds.y + photoBounds.height;
+        }
+        
+        // Constrain point to photo bounds
+        function constrainToPhotoBounds(x, y) {
+            return {
+                x: Math.max(photoBounds.x, Math.min(x, photoBounds.x + photoBounds.width)),
+                y: Math.max(photoBounds.y, Math.min(y, photoBounds.y + photoBounds.height))
+            };
+        }
+
+        // Toggle drawing mode
+        function toggleDrawingMode() {
+            isDrawingMode = !isDrawingMode;
+            const drawBtn = document.getElementById('drawBtn');
+            const drawingStatus = document.getElementById('drawingStatus');
+            
+            if (isDrawingMode) {
+                drawBtn.textContent = '✖ Exit Drawing Mode';
+                drawBtn.style.background = '#f44336';
+                drawingStatus.textContent = 'Drawing mode active! Draw on the right eyebrow area.';
+                canvas.style.cursor = 'crosshair';
+                
+                // Show drawing controls
+                document.getElementById('clearDrawBtn').style.display = 'block';
+                document.getElementById('undoBtn').style.display = 'block';
+                document.getElementById('saveTemplateBtn').style.display = 'block';
+                // Show the new button to clear all custom templates
+                document.getElementById('clearAllTemplatesBtn').style.display = 'block';
+                
+                // Update photo bounds for constraint
+                updatePhotoBounds();
+                
+                // Initialize undo button state
+                updateUndoButtonState();
+                
+                // Redraw to show boundary indicator
+                drawCanvas();
+            } else {
+                drawBtn.textContent = '✏️ Draw Custom Eyebrow';
+                drawBtn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                drawingStatus.textContent = customEyebrowPaths.length > 0 ? 
+                    `You have ${customEyebrowPaths.length} custom stroke(s). Click "Draw Custom Eyebrow" to add more.` : 
+                    'Exited drawing mode.';
+                canvas.style.cursor = uploadedPhoto ? 'pointer' : 'default';
+                
+                // Redraw to hide boundary indicator
+                drawCanvas();
+            }
+        }
+        
+        // Get mouse/touch position relative to canvas
+        function getCanvasPosition(event) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            let clientX, clientY;
+            if (event.touches && event.touches[0]) {
+                clientX = event.touches[0].clientX;
+                clientY = event.touches[0].clientY;
+            } else {
+                clientX = event.clientX;
+                clientY = event.clientY;
+            }
+            
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+        
+        // Start drawing
+        function startDrawing(event) {
+            if (!isDrawingMode || !uploadedPhoto) return;
+            
+            event.preventDefault();
+            const pos = getCanvasPosition(event);
+            
+            // Only start drawing if within photo bounds
+            if (!isPointInPhotoBounds(pos.x, pos.y)) {
+                return;
+            }
+            
+            isDrawing = true;
+            currentDrawPath = [];
+            
+            // Constrain starting position to photo bounds
+            const constrainedPos = constrainToPhotoBounds(pos.x, pos.y);
+            currentDrawPath.push(constrainedPos);
+            
+            // Update status when starting to draw
+            if (customEyebrowPaths.length > 0) {
+                document.getElementById('drawingStatus').textContent = 
+                    `Drawing stroke ${customEyebrowPaths.length + 1}. You have ${customEyebrowPaths.length} saved stroke(s).`;
+            } else {
+                document.getElementById('drawingStatus').textContent = 'Drawing stroke 1.';
+            }
+        }
+        
+        // Draw function
+        function draw(event) {
+            if (!isDrawingMode || !isDrawing || !uploadedPhoto) return;
+            
+            event.preventDefault();
+            const pos = getCanvasPosition(event);
+            
+            // Constrain position to photo bounds
+            const constrainedPos = constrainToPhotoBounds(pos.x, pos.y);
+            currentDrawPath.push(constrainedPos);
+            
+            // Redraw canvas with current path
+            drawCanvas();
+            drawCurrentPath();
+        }
+        
+        // Stop drawing
+        function stopDrawing(event) {
+            if (!isDrawingMode || !isDrawing) return;
+            
+            event.preventDefault();
+            isDrawing = false;
+            
+            if (currentDrawPath.length > 1) {
+                // Save current state to history before adding new stroke
+                saveDrawingState();
+                
+                // Save the completed path
+                customEyebrowPaths.push([...currentDrawPath]);
+                currentDrawPath = [];
+                
+                // Update status
+                document.getElementById('drawingStatus').textContent = 
+                    `Drawn ${customEyebrowPaths.length} stroke(s). Draw more or save as template.`;
+                
+                // Update undo button state
+                updateUndoButtonState();
+                
+                // Redraw with all paths
+                drawCanvas();
+            }
+        }
+        
+        // Save current drawing state to history
+        function saveDrawingState() {
+            drawingHistory.push(JSON.parse(JSON.stringify(customEyebrowPaths)));
+            
+            // Limit history to 20 steps to prevent memory issues
+            if (drawingHistory.length > 20) {
+                drawingHistory.shift();
+            }
+        }
+        
+        // Undo last stroke
+        function undoLastStroke() {
+            if (drawingHistory.length === 0) {
+                document.getElementById('drawingStatus').textContent = 'Nothing to undo.';
+                return;
+            }
+            
+            // Restore previous state
+            customEyebrowPaths = drawingHistory.pop();
+            
+            // Update status
+            document.getElementById('drawingStatus').textContent = 
+                customEyebrowPaths.length > 0 
+                    ? `Undone! ${customEyebrowPaths.length} stroke(s) remaining.`
+                    : 'All strokes undone. Start drawing again.';
+            
+            // Update undo button state
+            updateUndoButtonState();
+            
+            // Redraw canvas
+            drawCanvas();
+        }
+        
+        // Update undo button state
+        function updateUndoButtonState() {
+            const undoBtn = document.getElementById('undoBtn');
+            if (undoBtn) {
+                if (drawingHistory.length === 0) {
+                    undoBtn.style.opacity = '0.5';
+                    undoBtn.style.cursor = 'not-allowed';
+                    undoBtn.textContent = '↶ Undo (No History)';
+                } else {
+                    undoBtn.style.opacity = '1';
+                    undoBtn.style.cursor = 'pointer';
+                    undoBtn.textContent = `↶ Undo (${drawingHistory.length} steps)`;
+                }
+            }
+        }
+        
+        // Handle touch events
+        function handleTouch(event) {
+            event.preventDefault();
+            const touch = event.touches[0];
+            const mouseEvent = new MouseEvent(event.type === 'touchstart' ? 'mousedown' : 'mousemove', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            
+            if (event.type === 'touchstart') {
+                startDrawing(mouseEvent);
+            } else if (event.type === 'touchmove') {
+                draw(mouseEvent);
+            }
+        }
+        
+        // Draw current drawing path
+        function drawCurrentPath() {
+            if (currentDrawPath.length < 2) return;
+            
+            ctx.strokeStyle = '#2d1f0a';
+            ctx.lineWidth = settings.thickness * 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            ctx.beginPath();
+            ctx.moveTo(currentDrawPath[0].x, currentDrawPath[0].y);
+            
+            for (let i = 1; i < currentDrawPath.length; i++) {
+                ctx.lineTo(currentDrawPath[i].x, currentDrawPath[i].y);
+            }
+            
+            ctx.stroke();
+        }
+        
+        // Draw all custom eyebrow paths
+        function drawCustomEyebrows() {
+            if (customEyebrowPaths.length === 0) return;
+            
+            ctx.strokeStyle = '#3d2914';
+            ctx.fillStyle = '#3d2914';
+            ctx.lineWidth = settings.thickness * 4; // Slightly thicker for better visibility, scaled by thickness setting
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            // Draw original (right) eyebrow paths
+            customEyebrowPaths.forEach(path => {
+                if (path.length < 2) return;
+                
+                ctx.beginPath();
+                ctx.moveTo(path[0].x, path[0].y);
+                
+                for (let i = 1; i < path.length; i++) {
+                    ctx.lineTo(path[i].x, path[i].y);
+                }
+                
+                ctx.stroke();
+            });
+            
+            // Draw mirrored (left) eyebrow paths
+            const centerX = canvas.width / 2;
+            customEyebrowPaths.forEach(path => {
+                if (path.length < 2) return;
+                
+                ctx.beginPath();
+                // Mirror the first point
+                const mirroredStartX = centerX - (path[0].x - centerX);
+                ctx.moveTo(mirroredStartX, path[0].y);
+                
+                for (let i = 1; i < path.length; i++) {
+                    // Mirror each point across the center
+                    const mirroredX = centerX - (path[i].x - centerX);
+                    ctx.lineTo(mirroredX, path[i].y);
+                }
+                
+                ctx.stroke();
+            });
+        }
+        
+        // Clear custom drawing
+        function clearCustomDrawing() {
+            customEyebrowPaths = [];
+            currentDrawPath = [];
+            drawingHistory = []; // Clear history
+            document.getElementById('drawingStatus').textContent = 'Drawing cleared. Start drawing again.';
+            
+            // Update undo button state
+            updateUndoButtonState();
+            
+            drawCanvas();
+        }
+
+        // Save custom template (called from UI button)
+        function saveCustomTemplate() {
+            if (customEyebrowPaths.length === 0) {
+                document.getElementById('drawingStatus').textContent = 'No drawing to save. Draw something first!';
+                return;
+            }
+            
+            const templateName = prompt('Enter a name for your custom eyebrow template:', 'My Custom Eyebrow');
+            if (!templateName) return;
+            
+            // Convert custom drawing to template format (same as built-in templates)
+            const templatePoints = convertCustomDrawingToTemplateFormat(customEyebrowPaths);
+            
+            console.log('Converted template points:', templatePoints);
+            
+            // Create custom template object in the same format as built-in templates
+            const customTemplate = {
+                id: Date.now(), // Simple ID using timestamp
+                name: templateName,
+                type: 'custom',
+                // Store the converted points instead of raw canvas coordinates
+                points: templatePoints
+            };
+            
+            console.log('Created custom template:', customTemplate);
+            
+            // Add to templates array
+            customTemplates.push(customTemplate);
+            eyebrowTemplates.push(customTemplate);
+            
+            // Save to localStorage for persistence
+            saveCustomTemplates();
+            
+            // Refresh gallery
+            createEyebrowGallery();
+            
+            // Update status
+            document.getElementById('drawingStatus').textContent = 
+                `Template "${templateName}" saved successfully!`;
+            
+            // Clear current drawing from the photo after saving
+            customEyebrowPaths = [];
+            currentDrawPath = [];
+            drawingHistory = []; // Clear drawing history
+            
+            // Update undo button state
+            updateUndoButtonState();
+            
+            // Exit drawing mode
+            isDrawingMode = false;
+            toggleDrawingMode();
+            
+            drawCanvas();
+        }
+
+
+        // Clear all custom templates
+        function clearAllCustomTemplates() {
+            if (confirm('Are you sure you want to delete all custom templates? This cannot be undone.')) {
+                // Filter out custom templates from the main array
+                const builtInTemplates = eyebrowTemplates.filter(template => template.type !== 'custom');
+                
+                // Clear custom templates arrays
+                customTemplates = [];
+                eyebrowTemplates.length = 0;
+                
+                // Re-add built-in templates
+                builtInTemplates.forEach(template => eyebrowTemplates.push(template));
+                
+                // Clear localStorage
+                try {
+                    localStorage.removeItem('eyebrowCustomTemplates');
+                } catch (error) {
+                    console.error('Error clearing custom templates:', error);
+                }
+                
+                // Refresh gallery
+                createEyebrowGallery();
+                
+                document.getElementById('drawingStatus').textContent = 'All custom templates cleared.';
+            }
+        }
+
+        // Create eyebrow gallery
+        function createEyebrowGallery() {
+            const grid = document.getElementById('eyebrowGrid');
+            grid.innerHTML = '';
+
+            // Add "None" option at the beginning
+            const noneItem = document.createElement('div');
+            noneItem.className = 'eyebrow-item';
+            noneItem.onclick = () => selectEyebrow(null); // Pass null to clear selection
+
+            const nonePreview = document.createElement('div');
+            nonePreview.className = 'eyebrow-preview';
+            
+            // Create a simple SVG for the "None" option
+            const noneSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            noneSvg.setAttribute('width', '80');
+            noneSvg.setAttribute('height', '25');
+            noneSvg.setAttribute('viewBox', '0 0 100 30');
+            
+            // Add text to indicate "None"
+            const noneText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            noneText.setAttribute('x', '50');
+            noneText.setAttribute('y', '20');
+            noneText.setAttribute('text-anchor', 'middle');
+            noneText.setAttribute('font-family', 'Arial');
+            noneText.setAttribute('font-size', '14');
+            noneText.setAttribute('fill', '#888');
+            noneText.textContent = 'None';
+            noneSvg.appendChild(noneText);
+            
+            nonePreview.appendChild(noneSvg);
+
+            const noneName = document.createElement('p');
+            noneName.className = 'eyebrow-name';
+            noneName.textContent = 'None';
+
+            noneItem.appendChild(nonePreview);
+            noneItem.appendChild(noneName);
+            grid.appendChild(noneItem);
+
+            eyebrowTemplates.forEach(template => {
+                const item = document.createElement('div');
+                item.className = 'eyebrow-item';
+                item.onclick = () => selectEyebrow(template);
+
+                const preview = document.createElement('div');
+                preview.className = 'eyebrow-preview';
+                
+                let svg;
+                if (template.type === 'custom' && template.points) {
+                    // Create SVG for custom templates with converted points
+                    svg = createSVGFromTemplatePoints(template.points);
+                } else if (template.type === 'custom') {
+                    // Fallback for old format custom templates
+                    svg = createEyebrowSVG(template.type, template.paths);
+                } else {
+                    // Built-in templates
+                    svg = createEyebrowSVG(template.type);
+                }
+                preview.appendChild(svg);
+
+                const name = document.createElement('p');
+                name.className = 'eyebrow-name';
+                name.textContent = template.name;
+
+                item.appendChild(preview);
+                item.appendChild(name);
+                grid.appendChild(item);
+            });
+        }
+        
+        // Create SVG from template points
+        function createSVGFromTemplatePoints(points) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '80');
+            svg.setAttribute('height', '25');
+            svg.setAttribute('viewBox', '0 0 100 30');
+            
+            if (points && points.length > 0) {
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                
+                // Convert template points (-45 to 45, -20 to 20) to SVG coordinates (0 to 100, 0 to 30)
+                let pathData = `M${((points[0][0] + 45) / 90) * 100},${((points[0][1] + 20) / 40) * 30}`;
+                for (let i = 1; i < points.length; i++) {
+                    const x = ((points[i][0] + 45) / 90) * 100;
+                    const y = ((points[i][1] + 20) / 40) * 30;
+                    pathData += ` L${x},${y}`;
+                }
+                pathData += ' Z'; // Close the path
+                
+                path.setAttribute('d', pathData);
+                path.setAttribute('fill', '#3d2914');
+                path.setAttribute('stroke', '#2d1f0a');
+                path.setAttribute('stroke-width', '1');
+                
+                svg.appendChild(path);
+            }
+            
+            return svg;
+        }
+
+        // Create SVG eyebrow shapes
+        function createEyebrowSVG(type, customPaths = null) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '80');
+            svg.setAttribute('height', '25');
+            svg.setAttribute('viewBox', '0 0 100 30');
+
+            if (type === 'custom' && customPaths) {
+                // Create custom SVG from drawn paths (for gallery preview of current drawing)
+                // Find the bounding box of all paths to properly scale them
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                
+                customPaths.forEach(path => {
+                    if (path.length < 2) return;
+                    
+                    path.forEach(point => {
+                        minX = Math.min(minX, point.x);
+                        minY = Math.min(minY, point.y);
+                        maxX = Math.max(maxX, point.x);
+                        maxY = Math.max(maxY, point.y);
+                    });
+                });
+                
+                // Calculate scaling factors to fit within viewBox (0 0 100 30)
+                const width = maxX - minX;
+                const height = maxY - minY;
+                
+                // Avoid division by zero
+                if (width > 0 && height > 0) {
+                    const scaleX = 100 / width;
+                    const scaleY = 30 / height;
+                    const scale = Math.min(scaleX, scaleY) * 0.8; // Scale down a bit to leave some margin
+                    
+                    // Calculate offsets to center the drawing
+                    const offsetX = (100 - width * scale) / 2;
+                    const offsetY = (30 - height * scale) / 2;
+                    
+                    customPaths.forEach(path => {
+                        if (path.length < 2) return;
+                        
+                        const pathElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        
+                        // Convert canvas coordinates to SVG coordinates with proper scaling
+                        let pathData = `M${(path[0].x - minX) * scale + offsetX},${(path[0].y - minY) * scale + offsetY}`;
+                        for (let i = 1; i < path.length; i++) {
+                            pathData += ` L${(path[i].x - minX) * scale + offsetX},${(path[i].y - minY) * scale + offsetY}`;
+                        }
+                        
+                        pathElement.setAttribute('d', pathData);
+                        pathElement.setAttribute('fill', 'none');
+                        pathElement.setAttribute('stroke', '#3d2914');
+                        pathElement.setAttribute('stroke-width', '2');
+                        pathElement.setAttribute('stroke-linecap', 'round');
+                        
+                        svg.appendChild(pathElement);
+                    });
+                }
+                
+                return svg;
+            }
+
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            
+            let pathData = '';
+            switch (type) {
+                case 'natural':
+                    // Mirror the left eyebrow template to show right eyebrow in gallery
+                    pathData = 'M12,19 Q12,19 12,19 Q12,19 12,19 Q12,19 11,19 Q11,19 11,19 Q11,19 11,20 Q11,20 11,20 Q11,20 11,20 Q11,20 11,21 Q11,21 11,21 Q11,21 11,21 Q11,21 11,22 Q11,22 11,22 Q11,22 11,23 Q11,23 11,23 Q11,23 11,24 Q11,24 11,24 Q11,24 12,25 Q12,25 12,25 Q12,25 12,25 Q12,25 13,25 Q13,25 13,25 Q13,25 13,25 Q13,25 14,25 Q14,25 14,25 Q14,25 14,25 Q14,25 14,25 Q14,25 15,25 Q15,25 15,25 Q15,25 16,25 Q16,25 16,25 Q16,25 17,25 Q17,25 17,25 Q17,25 17,25 Q17,25 18,24 Q18,24 18,24 Q18,24 19,24 Q19,24 20,24 Q20,24 20,24 Q20,24 21,24 Q21,24 22,23 Q22,23 22,23 Q22,23 23,23 Q23,23 23,23 Q23,23 24,23 Q24,23 24,23 Q24,23 24,22 Q24,22 25,22 Q25,22 26,22 Q26,22 27,22 Q27,22 27,22 Q27,22 27,22 Q27,22 27,22 Q27,22 28,22 Q28,22 28,22 Q28,22 28,22 Q28,22 29,21 Q29,21 30,21 Q30,21 30,21 Q30,21 31,21 Q31,21 31,21 Q31,21 32,21 Q32,21 32,21 Q32,21 33,21 Q33,21 33,21 Q33,21 33,20 Q33,20 34,20 Q34,20 34,20 Q34,20 35,20 Q35,20 35,20 Q35,20 35,20 Q35,20 36,20 Q36,20 36,20 Q36,20 36,19 Q36,19 37,19 Q37,19 37,19 Q37,19 38,19 Q38,19 38,19 Q38,19 39,19 Q39,19 39,19 Q39,19 40,19 Q40,19 40,19 Q40,19 41,19 Q41,19 42,18 Q42,18 42,18 Q42,18 43,18 Q43,18 44,18 Q44,18 44,18 Q44,18 44,18 Q44,18 45,17 Q45,17 45,17 Q45,17 46,17 Q46,17 46,17 Q46,17 46,17 Q46,17 46,17 Q46,17 47,17 Q47,17 48,17 Q48,17 48,16 Q48,16 49,16 Q49,16 49,16 Q49,16 50,16 Q50,16 50,16 Q50,16 50,16 Q50,16 51,16 Q51,16 52,16 Q52,16 52,16 Q52,16 53,15 Q53,15 53,15 Q53,15 54,15 Q54,15 55,15 Q55,15 55,15 Q55,15 56,15 Q56,15 56,15 Q56,15 56,15 Q56,15 57,15 Q57,15 57,15 Q57,15 58,14 Q58,14 58,14 Q58,14 59,14 Q59,14 59,14 Q59,14 59,14 Q59,14 60,14 Q60,14 60,14 Q60,14 61,14 Q61,14 61,14 Q61,14 62,14 Q62,14 62,14 Q62,14 62,14 Q62,14 63,14 Q63,14 63,14 Q63,14 64,14 Q64,14 64,14 Q64,14 64,14 Q64,14 65,14 Q65,14 66,14 Q66,14 66,14 Q66,14 67,14 Q67,14 67,14 Q67,14 67,14 Q67,14 68,14 Q68,14 68,14 Q68,14 68,14 Q68,14 69,14 Q69,14 69,14 Q69,14 70,14 Q70,14 70,14 Q70,14 71,14 Q71,14 72,14 Q72,14 72,14 Q72,14 73,14 Q73,14 73,14 Q73,14 74,14 Q74,14 74,14 Q74,14 74,14 Q74,14 75,14 Q75,14 76,15 Q76,15 76,15 Q76,15 77,15 Q77,15 77,15 Q77,15 78,15 Q78,15 79,15 Q79,15 79,15 Q79,15 79,16 Q79,16 80,16 Q80,16 80,16 Q80,16 81,16 Q81,16 81,17 Q81,17 82,17 Q82,17 83,17 Q83,17 83,17 Q83,17 83,17 Q83,17 84,17 Q84,17 84,18 Q84,18 84,18 Q84,18 84,18 Q84,18 85,18 Q85,18 86,18 Q86,18 86,18 Q86,18 86,18 Q86,18 87,18 Q87,18 88,19 Q88,19 88,19 Q88,19 89,19 Q89,19 89,20 Q89,20 89,20 Q89,20 89,20 Q89,20 88,19 Q88,19 88,19 Q88,19 87,19 Q87,19 87,18 Q87,18 87,18 Q87,18 87,18 Q87,18 86,18 Q86,18 86,17 Q86,17 85,17 Q85,17 85,16 Q85,16 84,15 Q84,15 84,15 Q84,15 84,14 Q84,14 83,14 Q83,14 83,14 Q83,14 83,13 Q83,13 82,13 Q82,13 82,13 Q82,13 82,12 Q82,12 82,12 Q82,12 81,12 Q81,12 81,12 Q81,12 80,12 Q80,12 80,11 Q80,11 80,11 Q80,11 79,11 Q79,11 79,10 Q79,10 78,10 Q78,10 77,10 Q77,10 77,10 Q77,10 77,10 Q77,10 76,9 Q76,9 76,9 Q76,9 75,9 Q75,9 75,8 Q75,8 74,8 Q74,8 74,8 Q74,8 74,8 Q74,8 73,7 Q73,7 73,7 Q73,7 73,7 Q73,7 73,7 Q73,7 72,7 Q72,7 72,7 Q72,7 72,6 Q72,6 71,6 Q71,6 71,6 Q71,6 71,6 Q71,6 70,6 Q70,6 70,6 Q70,6 69,5 Q69,5 69,5 Q69,5 68,5 Q68,5 68,5 Q68,5 68,5 Q68,5 67,5 Q67,5 67,5 Q67,5 66,4 Q66,4 66,4 Q66,4 66,4 Q66,4 65,4 Q65,4 65,4 Q65,4 64,4 Q64,4 64,4 Q64,4 63,4 Q63,4 63,4 Q63,4 63,3 Q63,3 62,3 Q62,3 62,3 Q62,3 61,3 Q61,3 61,3 Q61,3 61,3 Q61,3 61,3 Q61,3 60,3 Q60,3 59,3 Q59,3 59,4 Q59,4 59,4 Q59,4 58,4 Q58,4 58,4 Q58,4 57,4 Q57,4 57,4 Q57,4 57,4 Q57,4 57,5 Q57,5 56,5 Q56,5 56,5 Q56,5 56,5 Q56,5 55,5 Q55,5 55,5 Q55,5 54,5 Q54,5 54,6 Q54,6 54,6 Q54,6 54,6 Q54,6 53,6 Q53,6 53,6 Q53,6 52,6 Q52,6 52,7 Q52,7 52,7 Q52,7 51,7 Q51,7 51,7 Q51,7 50,7 Q50,7 50,7 Q50,7 50,7 Q50,7 50,7 Q50,7 49,8 Q49,8 12,19';
+                    break;
+                case 'straight':
+                    // Mirror the left eyebrow template to show right eyebrow in gallery
+                    pathData = 'M10,15 Q10,15 10,15 Q10,15 10,15 Q10,15 10,14 Q10,14 10,13 Q10,13 10,13 Q10,13 10,13 Q10,13 10,13 Q10,13 10,12 Q10,12 10,12 Q10,12 11,12 Q11,12 11,12 Q11,12 11,11 Q11,11 11,11 Q11,11 12,11 Q12,11 12,11 Q12,11 12,11 Q12,11 13,11 Q13,11 13,11 Q13,11 13,11 Q13,11 14,11 Q14,11 14,11 Q14,11 14,11 Q14,11 15,11 Q15,11 16,11 Q16,11 16,11 Q16,11 17,11 Q17,11 18,11 Q18,11 18,11 Q18,11 19,11 Q19,11 20,11 Q20,11 20,11 Q20,11 21,11 Q21,11 21,11 Q21,11 21,11 Q21,11 22,11 Q22,11 23,11 Q23,11 23,11 Q23,11 24,11 Q24,11 25,11 Q25,11 25,11 Q25,11 26,11 Q26,11 27,11 Q27,11 27,11 Q27,11 27,11 Q27,11 28,11 Q28,11 28,11 Q28,11 28,11 Q28,11 29,11 Q29,11 30,11 Q30,11 30,11 Q30,11 30,11 Q30,11 31,11 Q31,11 31,11 Q31,11 31,11 Q31,11 32,11 Q32,11 33,11 Q33,11 33,11 Q33,11 34,11 Q34,11 35,11 Q35,11 35,11 Q35,11 36,11 Q36,11 37,11 Q37,11 37,11 Q37,11 38,11 Q38,11 39,12 Q39,12 39,12 Q39,12 39,12 Q39,12 40,12 Q40,12 40,12 Q40,12 41,12 Q41,12 42,12 Q42,12 43,12 Q43,12 43,12 Q43,12 44,12 Q44,12 45,12 Q45,12 45,12 Q45,12 46,12 Q46,12 47,12 Q47,12 47,12 Q47,12 47,12 Q47,12 48,12 Q48,12 49,12 Q49,12 49,12 Q49,12 50,12 Q50,12 51,12 Q51,12 51,12 Q51,12 52,12 Q52,12 52,12 Q52,12 53,12 Q53,12 54,12 Q54,12 54,12 Q54,12 55,12 Q55,12 55,12 Q55,12 56,12 Q56,12 56,12 Q56,12 57,12 Q57,12 57,12 Q57,12 58,12 Q58,12 59,12 Q59,12 59,12 Q59,12 60,12 Q60,12 60,12 Q60,12 61,12 Q61,12 61,12 Q61,12 62,12 Q62,12 62,12 Q62,12 62,12 Q62,12 63,12 Q63,12 64,12 Q64,12 64,12 Q64,12 65,12 Q65,12 65,12 Q65,12 66,12 Q66,12 67,12 Q67,12 67,12 Q67,12 67,12 Q67,12 68,12 Q68,12 68,12 Q68,12 68,12 Q68,12 69,12 Q69,12 69,12 Q69,12 70,12 Q70,12 70,12 Q70,12 70,12 Q70,12 70,12 Q70,12 71,12 Q71,12 72,12 Q72,12 72,12 Q72,12 72,12 Q72,12 73,12 Q73,12 74,12 Q74,12 74,12 Q74,12 74,12 Q74,12 75,12 Q75,12 76,12 Q76,12 76,12 Q76,12 77,12 Q77,12 77,12 Q77,12 78,12 Q78,12 78,12 Q78,12 78,13 Q78,13 79,13 Q79,13 79,13 Q79,13 80,13 Q80,13 81,13 Q81,13 81,14 Q81,14 81,14 Q81,14 82,14 Q82,14 82,14 Q82,14 83,14 Q83,14 83,14 Q83,14 84,14 Q84,14 85,15 Q85,15 86,15 Q86,15 86,15 Q86,15 87,15 Q87,15 87,16 Q87,16 88,16 Q88,16 88,17 Q88,17 89,17 Q89,17 89,18 Q89,18 89,18 Q89,18 89,19 Q89,19 89,19 Q89,19 89,19 Q89,19 89,20 Q89,20 89,20 Q89,20 89,20 Q89,20 88,20 Q88,20 88,21 Q88,21 87,21 Q87,21 87,21 Q87,21 10,15';
+                    break;
+                case 'high-arch':
+                    // Mirror the left eyebrow template to show right eyebrow in gallery
+                    pathData = 'M11,21 Q11,21 12,21 Q12,21 11,21 Q11,21 11,22 Q11,22 11,22 Q11,22 11,23 Q11,23 11,23 Q11,23 11,23 Q11,23 10,24 Q10,24 10,24 Q10,24 10,24 Q10,24 10,25 Q10,25 10,25 Q10,25 10,26 Q10,26 10,26 Q10,26 10,26 Q10,26 11,27 Q11,27 11,27 Q11,27 11,27 Q11,27 12,27 Q12,27 12,27 Q12,27 12,27 Q12,27 13,28 Q13,28 13,28 Q13,28 13,28 Q13,28 14,28 Q14,28 14,28 Q14,28 14,28 Q14,28 14,28 Q14,28 15,28 Q15,28 15,28 Q15,28 16,28 Q16,28 16,28 Q16,28 16,27 Q16,27 16,27 Q16,27 17,27 Q17,27 17,27 Q17,27 17,27 Q17,27 17,27 Q17,27 18,27 Q18,27 18,27 Q18,27 18,27 Q18,27 19,27 Q19,27 19,26 Q19,26 20,26 Q20,26 20,26 Q20,26 20,26 Q20,26 21,26 Q21,26 21,25 Q21,25 22,25 Q22,25 22,25 Q22,25 23,25 Q23,25 23,25 Q23,25 24,25 Q24,25 24,25 Q24,25 24,25 Q24,25 25,24 Q25,24 25,24 Q25,24 25,24 Q25,24 26,24 Q26,24 26,24 Q26,24 27,24 Q27,24 27,24 Q27,24 28,24 Q28,24 28,23 Q28,23 28,23 Q28,23 28,23 Q28,23 29,23 Q29,23 29,23 Q29,23 29,23 Q29,23 30,23 Q30,23 30,23 Q30,23 30,23 Q30,23 31,22 Q31,22 31,22 Q31,22 31,22 Q31,22 32,22 Q32,22 32,22 Q32,22 33,22 Q33,22 34,22 Q34,22 34,22 Q34,22 34,22 Q34,22 35,21 Q35,21 35,21 Q35,21 35,21 Q35,21 36,21 Q36,21 36,21 Q36,21 37,21 Q37,21 37,21 Q37,21 37,21 Q37,21 37,21 Q37,21 38,21 Q38,21 38,20 Q38,20 38,20 Q38,20 39,20 Q39,20 39,20 Q39,20 39,20 Q39,20 40,20 Q40,20 40,20 Q40,20 41,20 Q41,20 41,20 Q41,20 41,20 Q41,20 42,19 Q42,19 42,19 Q42,19 43,19 Q43,19 44,19 Q44,19 44,18 Q44,18 44,18 Q44,18 45,18 Q45,18 45,18 Q45,18 46,18 Q46,18 46,18 Q46,18 46,18 Q46,18 47,18 Q47,18 48,18 Q48,18 48,17 Q48,17 48,17 Q48,17 49,17 Q49,17 49,17 Q49,17 49,17 Q49,17 50,17 Q50,17 51,17 Q51,17 51,17 Q51,17 51,17 Q51,17 52,17 Q52,17 52,17 Q52,17 52,17 Q52,17 52,17 Q52,17 53,17 Q53,17 53,17 Q53,17 55,17 Q55,17 55,17 Q55,17 55,17 Q55,17 56,17 Q56,17 56,17 Q56,17 56,17 Q56,17 57,17 Q57,17 57,17 Q57,17 59,17 Q59,17 59,17 Q59,17 59,18 Q59,18 60,18 Q60,18 60,18 Q60,18 60,18 Q60,18 61,18 Q61,18 61,18 Q61,18 61,18 Q61,18 62,18 Q62,18 62,18 Q62,18 63,18 Q63,18 64,19 Q64,19 64,19 Q64,19 64,19 Q64,19 64,19 Q64,19 65,19 Q65,19 66,20 Q66,20 66,20 Q66,20 66,20 Q66,20 67,20 Q67,20 68,20 Q68,20 68,21 Q68,21 68,21 Q68,21 69,21 Q69,21 69,21 Q69,21 70,22 Q70,22 71,22 Q71,22 71,22 Q71,22 72,22 Q72,22 73,23 Q73,23 74,23 Q74,23 74,23 Q74,23 74,23 Q74,23 74,23 Q74,23 75,23 Q75,23 76,23 Q76,23 76,23 Q76,23 77,24 Q77,24 77,24 Q77,24 78,24 Q78,24 78,24 Q78,24 79,24 Q79,24 79,25 Q79,25 79,25 Q79,25 80,25 Q80,25 81,26 Q81,26 81,26 Q81,26 82,26 Q82,26 82,26 Q82,26 83,26 Q83,26 83,26 Q83,26 84,26 Q84,26 84,27 Q84,27 84,27 Q84,27 85,27 Q85,27 86,27 Q86,27 86,27 Q86,27 87,28 Q87,28 88,28 Q88,28 88,28 Q88,28 88,28 Q88,28 89,28 Q89,28 89,29 Q89,29 89,28 Q89,28 88,28 Q88,28 88,28 Q88,28 88,28 Q88,28 88,28 Q88,28 87,28 Q87,28 87,28 Q87,28 87,27 Q87,27 86,27 Q86,27 86,27 Q86,27 85,26 Q85,26 85,26 Q85,26 85,26 Q85,26 84,25 Q84,25 84,25 Q84,25 83,24 Q83,24 83,24 Q83,24 83,24 Q83,24 82,24 Q82,24 82,24 Q82,24 82,24 Q82,24 82,23 Q82,23 81,23 Q81,23 81,23 Q81,23 80,22 Q80,22 80,22 Q80,22 80,22 Q80,22 79,21 Q79,21 79,21 Q79,21 78,21 Q78,21 78,21 Q78,21 78,20 Q78,20 77,20 Q77,20 77,20 Q77,20 77,20 Q77,20 76,19 Q76,19 76,19 Q76,19 76,19 Q76,19 75,19 Q75,19 75,19 Q75,19 75,18 Q75,18 74,18 Q74,18 74,18 Q74,18 74,18 Q74,18 74,18 Q74,18 73,18 Q73,18 73,18 Q73,18 73,17 Q73,17 72,17 Q72,17 72,17 Q72,17 71,17 Q71,17 71,17 Q71,17 71,16 Q71,16 71,16 Q71,16 70,16 Q70,16 70,16 Q70,16 70,16 Q70,16 69,16 Q69,16 69,15 Q69,15 68,15 Q68,15 68,14 Q68,14 67,14 Q67,14 67,14 Q67,14 67,14 Q67,14 67,14 Q67,14 66,14 Q66,14 66,14 Q66,14 65,13 Q65,13 65,13 Q65,13 65,13 Q65,13 65,13 Q65,13 64,13 Q64,13 64,13 Q64,13 64,12 Q64,12 63,12 Q63,12 63,12 Q63,12 63,12 Q63,12 62,12 Q62,12 62,12 Q62,12 62,11 Q62,11 61,11 Q61,11 61,10 Q61,10 61,10 Q61,10 60,10 Q60,10 60,10 Q60,10 59,10 Q59,10 59,10 Q59,10 58,9 Q58,9 58,9 Q58,9 57,9 Q57,9 57,9 Q57,9 56,9 Q56,9 56,9 Q56,9 56,9 Q56,9 56,9 Q56,9 56,9 Q56,9 55,9 Q55,9 55,9 Q55,9 54,9 Q54,9 54,8 Q54,8 54,8 Q54,8 53,8 Q53,8 53,8 Q53,8 53,8 Q53,8 52,8 Q52,8 52,8 Q52,8 52,8 Q52,8 51,8 Q51,8 51,8 Q51,8 51,8 Q51,8 50,8 Q50,8 50,8 Q50,8 50,8 Q50,8 50,8 Q50,8 49,8 Q49,8 49,8 Q49,8 48,8 Q48,8 48,9 Q48,9 48,9 Q48,9 48,9 Q48,9 47,9 Q47,9 47,9 Q47,9 47,9 Q47,9 46,9 Q46,9 46,9 Q46,9 46,9 Q46,9 45,10 Q45,10 45,10 Q45,10 11,21';
+                    break;
+                case 'soft':
+                    // Mirror the left eyebrow template to show right eyebrow in gallery
+                    pathData = 'M15,13 Q15,13 15,13 Q15,13 15,13 Q15,13 15,13 Q15,13 14,14 Q14,14 14,14 Q14,14 14,14 Q14,14 14,14 Q14,14 13,15 Q13,15 13,15 Q13,15 13,16 Q13,16 13,16 Q13,16 13,16 Q13,16 13,16 Q13,16 13,17 Q13,17 13,17 Q13,17 13,18 Q13,18 13,18 Q13,18 13,18 Q13,18 13,18 Q13,18 13,19 Q13,19 13,19 Q13,19 13,19 Q13,19 13,20 Q13,20 13,20 Q13,20 13,20 Q13,20 13,21 Q13,21 13,21 Q13,21 13,21 Q13,21 14,21 Q14,21 14,21 Q14,21 14,21 Q14,21 14,21 Q14,21 15,21 Q15,21 15,21 Q15,21 16,21 Q16,21 16,21 Q16,21 17,21 Q17,21 17,21 Q17,21 17,21 Q17,21 18,21 Q18,21 18,21 Q18,21 19,21 Q19,21 19,21 Q19,21 19,21 Q19,21 20,21 Q20,21 20,21 Q20,21 20,21 Q20,21 21,21 Q21,21 21,21 Q21,21 21,21 Q21,21 22,21 Q22,21 22,21 Q22,21 22,21 Q22,21 23,21 Q23,21 23,21 Q23,21 23,21 Q23,21 24,21 Q24,21 24,20 Q24,20 25,20 Q25,20 25,20 Q25,20 25,20 Q25,20 26,20 Q26,20 26,20 Q26,20 27,20 Q27,20 27,19 Q27,19 27,19 Q27,19 27,19 Q27,19 28,19 Q28,19 28,19 Q28,19 29,19 Q29,19 29,19 Q29,19 30,19 Q30,19 30,19 Q30,19 31,19 Q31,19 31,19 Q31,19 31,19 Q31,19 32,18 Q32,18 32,18 Q32,18 33,18 Q33,18 33,18 Q33,18 33,18 Q33,18 34,18 Q34,18 34,18 Q34,18 34,18 Q34,18 35,18 Q35,18 35,18 Q35,18 35,18 Q35,18 36,18 Q36,18 37,18 Q37,18 37,18 Q37,18 38,17 Q38,17 39,17 Q39,17 39,17 Q39,17 39,17 Q39,17 40,17 Q40,17 41,17 Q41,17 41,17 Q41,17 42,17 Q42,17 42,17 Q42,17 42,17 Q42,17 43,17 Q43,17 44,17 Q44,17 44,17 Q44,17 44,17 Q44,17 45,17 Q45,17 46,17 Q46,17 46,17 Q46,17 46,17 Q46,17 47,17 Q47,17 47,17 Q47,17 48,17 Q48,17 48,17 Q48,17 48,17 Q48,17 49,17 Q49,17 50,17 Q50,17 50,17 Q50,17 51,17 Q51,17 51,17 Q51,17 52,17 Q52,17 53,17 Q53,17 53,17 Q53,17 53,17 Q53,17 54,17 Q54,17 54,17 Q54,17 54,17 Q54,17 55,17 Q55,17 55,17 Q55,17 56,17 Q56,17 57,17 Q57,17 57,17 Q57,17 57,17 Q57,17 58,17 Q58,17 59,17 Q59,17 60,17 Q60,17 61,17 Q61,17 61,17 Q61,17 61,17 Q61,17 62,17 Q62,17 62,17 Q62,17 63,17 Q63,17 63,17 Q63,17 63,17 Q63,17 64,17 Q64,17 64,17 Q64,17 65,17 Q65,17 65,17 Q65,17 65,17 Q65,17 66,17 Q66,17 67,17 Q67,17 67,17 Q67,17 67,17 Q67,17 68,17 Q68,17 68,17 Q68,17 68,17 Q68,17 69,17 Q69,17 69,17 Q69,17 70,17 Q70,17 71,17 Q71,17 71,17 Q71,17 71,17 Q71,17 71,17 Q71,17 72,18 Q72,18 72,18 Q72,18 73,18 Q73,18 74,18 Q74,18 74,18 Q74,18 75,18 Q75,18 75,19 Q75,19 76,19 Q76,19 76,19 Q76,19 77,19 Q77,19 77,19 Q77,19 78,19 Q78,19 78,19 Q78,19 78,19 Q78,19 79,20 Q79,20 80,20 Q80,20 80,20 Q80,20 81,20 Q81,20 81,20 Q81,20 82,21 Q82,21 83,21 Q83,21 83,21 Q83,21 84,21 Q84,21 84,21 Q84,21 84,21 Q84,21 85,21 Q85,21 85,21 Q85,21 86,22 Q86,22 86,22 Q86,22 87,22 Q87,22 87,22 Q87,22 87,22 Q87,22 88,23 Q88,23 88,23 Q88,23 88,22 Q88,22 87,22 Q87,22 87,22 Q87,22 86,21 Q86,21 86,21 Q86,21 86,21 Q86,21 85,21 Q85,21 85,20 Q85,20 85,20 Q85,20 85,20 Q85,20 84,20 Q84,20 84,19 Q84,19 83,19 Q83,19 83,18 Q83,18 82,17 Q82,17 82,17 Q82,17 82,16 Q82,16 81,16 Q81,16 81,16 Q81,16 80,16 Q80,16 80,16 Q80,16 79,16 Q79,16 79,16 Q79,16 78,15 Q78,15 78,15 Q78,15 78,15 Q78,15 77,15 Q77,15 76,14 Q76,14 76,14 Q76,14 75,14 Q75,14 75,14 Q75,14 75,13 Q75,13 74,13 Q74,13 74,13 Q74,13 73,13 Q73,13 73,13 Q73,13 73,13 Q73,13 73,13 Q73,13 72,13 Q72,13 72,13 Q72,13 72,13 Q72,13 71,13 Q71,13 71,13 Q71,13 70,13 Q70,13 70,13 Q70,13 70,13 Q70,13 69,13 Q69,13 69,12 Q69,12 68,12 Q68,12 68,12 Q68,12 68,12 Q68,12 67,12 Q67,12 67,12 Q67,12 66,12 Q66,12 66,12 Q66,12 65,11 Q65,11 65,11 Q65,11 65,11 Q65,11 64,11 Q64,11 64,11 Q64,11 64,11 Q64,11 63,11 Q63,11 63,11 Q63,11 62,11 Q62,11 62,11 Q62,11 62,11 Q62,11 61,11 Q61,11 61,11 Q61,11 60,11 Q60,11 60,11 Q60,11 60,11 Q60,11 59,11 Q59,11 59,11 Q59,11 59,11 Q59,11 58,11 Q58,11 57,11 Q57,11 57,11 Q57,11 57,11 Q57,11 56,10 Q56,10 56,10 Q56,10 55,10 Q55,10 54,10 Q54,10 54,10 Q54,10 54,10 Q54,10 53,10 Q53,10 53,10 Q53,10 53,10 Q53,10 52,10 Q52,10 52,10 Q52,10 52,10 Q52,10 51,10 Q51,10 51,10 Q51,10 50,10 Q50,10 50,10 Q50,10 49,10 Q49,10 49,10 Q49,10 49,10 Q49,10 49,10 Q49,10 48,9 Q48,9 47,9 Q47,9 47,9 Q47,9 46,9 Q46,9 46,9 Q46,9 46,9 Q46,9 46,9 Q46,9 45,9 Q45,9 44,9 Q44,9 44,9 Q44,9 44,9 Q44,9 43,9 Q43,9 43,9 Q43,9 42,9 Q42,9 42,9 Q42,9 42,9 Q42,9 42,9 Q42,9 41,9 Q41,9 41,9 Q41,9 40,9 Q40,9 40,9 Q40,9 40,9 Q40,9 39,9 Q39,9 39,9 Q39,9 38,9 Q38,9 38,9 Q38,9 38,9 Q38,9 37,9 Q37,9 37,9 Q37,9 37,9 Q37,9 36,9 Q36,9 36,9 Q36,9 36,9 Q36,9 35,9 Q35,9 35,9 Q35,9 34,9 Q34,9 34,9 Q34,9 34,9 Q34,9 34,9 Q34,9 33,9 Q33,9 33,9 Q33,9 32,9 Q32,9 32,9 Q32,9 31,9 Q31,9 31,9 Q31,9 30,9 Q30,9 30,9 Q30,9 30,9 Q30,9 29,9 Q29,9 29,9 Q29,9 29,9 Q29,9 28,9 Q28,9 28,9 Q28,9 28,9 Q28,9 26,10 Q26,10 26,10 Q26,10 25,10 Q25,10 25,10 Q25,10 25,10 Q25,10 24,10 Q24,10 24,10 Q24,10 24,10 Q24,10 23,10 Q23,10 23,10 Q23,10 22,10 Q22,10 22,10 Q22,10 21,10 Q21,10 21,10 Q21,10 20,11 Q20,11 20,11 Q20,11 20,11 Q20,11 19,11 Q19,11 19,11 Q19,11 19,11 Q19,11 18,11 Q18,11 18,11 Q18,11 18,12 Q18,12 17,12 Q17,12 17,12 Q17,12 17,12 Q17,12 16,12 Q16,12 16,12 Q16,12 15,12 Q15,12 15,12 Q15,12 14,13 Q14,13 14,13 Q14,13 15,13';
+                    break;
+                case 'angular':
+                    // Mirror the left eyebrow template to show right eyebrow in gallery
+                    pathData = 'M16,9 Q16,9 15,9 Q15,9 15,9 Q15,9 14,9 Q14,9 14,9 Q14,9 13,9 Q13,9 13,9 Q13,9 13,9 Q13,9 12,9 Q12,9 12,9 Q12,9 12,9 Q12,9 11,9 Q11,9 11,9 Q11,9 11,10 Q11,10 11,10 Q11,10 11,10 Q11,10 10,11 Q10,11 10,11 Q10,11 10,11 Q10,11 10,11 Q10,11 10,12 Q10,12 10,12 Q10,12 10,12 Q10,12 10,13 Q10,13 10,13 Q10,13 10,14 Q10,14 10,14 Q10,14 11,15 Q11,15 11,15 Q11,15 12,15 Q12,15 12,16 Q12,16 12,16 Q12,16 13,16 Q13,16 13,16 Q13,16 14,16 Q14,16 14,16 Q14,16 14,16 Q14,16 15,16 Q15,16 15,16 Q15,16 16,16 Q16,16 16,16 Q16,16 16,16 Q16,16 16,16 Q16,16 17,16 Q17,16 17,16 Q17,16 18,16 Q18,16 18,16 Q18,16 18,16 Q18,16 18,16 Q18,16 19,16 Q19,16 19,16 Q19,16 19,16 Q19,16 20,16 Q20,16 20,16 Q20,16 20,16 Q20,16 21,16 Q21,16 21,16 Q21,16 22,16 Q22,16 22,16 Q22,16 23,16 Q23,16 23,16 Q23,16 24,16 Q24,16 24,16 Q24,16 25,17 Q25,17 25,17 Q25,17 26,17 Q26,17 26,17 Q26,17 27,17 Q27,17 27,17 Q27,17 27,17 Q27,17 27,17 Q27,17 28,17 Q28,17 28,17 Q28,17 28,17 Q28,17 29,17 Q29,17 29,17 Q29,17 29,17 Q29,17 30,17 Q30,17 32,17 Q32,17 32,17 Q32,17 32,17 Q32,17 33,17 Q33,17 33,17 Q33,17 33,17 Q33,17 34,17 Q34,17 34,17 Q34,17 34,17 Q34,17 35,17 Q35,17 35,17 Q35,17 35,17 Q35,17 36,17 Q36,17 36,17 Q36,17 36,17 Q36,17 36,17 Q36,17 37,17 Q37,17 38,17 Q38,17 38,17 Q38,17 38,17 Q38,17 39,17 Q39,17 39,17 Q39,17 40,17 Q40,17 40,17 Q40,17 41,17 Q41,17 41,17 Q41,17 42,17 Q42,17 42,18 Q42,18 43,18 Q43,18 43,18 Q43,18 44,18 Q44,18 44,18 Q44,18 44,18 Q44,18 45,18 Q45,18 45,18 Q45,18 46,18 Q46,18 46,18 Q46,18 46,18 Q46,18 47,18 Q47,18 47,18 Q47,18 47,18 Q47,18 48,18 Q48,18 48,18 Q48,18 48,18 Q48,18 49,18 Q49,18 51,18 Q51,18 51,18 Q51,18 52,18 Q52,18 53,18 Q53,18 53,18 Q53,18 54,18 Q54,18 54,18 Q54,18 55,18 Q55,18 56,18 Q56,18 56,18 Q56,18 57,19 Q57,19 57,19 Q57,19 59,19 Q59,19 59,19 Q59,19 60,19 Q60,19 60,19 Q60,19 61,19 Q61,19 61,19 Q61,19 61,19 Q61,19 62,19 Q62,19 62,19 Q62,19 63,20 Q63,20 63,20 Q63,20 63,20 Q63,20 64,20 Q64,20 64,20 Q64,20 65,20 Q65,20 65,20 Q65,20 66,20 Q66,20 67,20 Q67,20 68,21 Q68,21 68,21 Q68,21 68,21 Q68,21 69,21 Q69,21 70,21 Q70,21 71,22 Q71,22 72,22 Q72,22 72,22 Q72,22 72,22 Q72,22 73,23 Q73,23 73,23 Q73,23 74,23 Q74,23 74,23 Q74,23 74,23 Q74,23 75,23 Q75,23 77,24 Q77,24 77,24 Q77,24 77,24 Q77,24 78,24 Q78,24 79,25 Q79,25 79,25 Q79,25 80,25 Q80,25 80,25 Q80,25 81,26 Q81,26 81,26 Q81,26 81,26 Q81,26 82,26 Q82,26 82,26 Q82,26 83,27 Q83,27 83,27 Q83,27 84,27 Q84,27 84,27 Q84,27 84,27 Q84,27 85,28 Q85,28 84,27 Q84,27 84,27 Q84,27 84,26 Q84,26 84,26 Q84,26 83,26 Q83,26 83,25 Q83,25 82,25 Q82,25 82,25 Q82,25 82,24 Q82,24 82,24 Q82,24 81,23 Q81,23 81,23 Q81,23 81,23 Q81,23 80,22 Q80,22 80,22 Q80,22 80,22 Q80,22 79,21 Q79,21 79,21 Q79,21 78,20 Q78,20 78,20 Q78,20 78,20 Q78,20 77,20 Q77,20 77,19 Q77,19 76,19 Q76,19 76,19 Q76,19 76,18 Q76,18 75,18 Q75,18 75,18 Q75,18 74,18 Q74,18 73,17 Q73,17 73,17 Q73,17 72,17 Q72,17 72,16 Q72,16 71,16 Q71,16 71,16 Q71,16 70,15 Q70,15 70,15 Q70,15 70,15 Q70,15 69,15 Q69,15 68,14 Q68,14 68,14 Q68,14 68,14 Q68,14 68,14 Q68,14 67,13 Q67,13 66,13 Q66,13 66,13 Q66,13 65,13 Q65,13 65,12 Q65,12 65,12 Q65,12 64,12 Q64,12 64,12 Q64,12 63,11 Q63,11 62,11 Q62,11 62,11 Q62,11 62,11 Q62,11 61,10 Q61,10 61,10 Q61,10 60,10 Q60,10 60,10 Q60,10 60,10 Q60,10 60,10 Q60,10 59,10 Q59,10 59,10 Q59,10 16,9'
+                    break;
+                case 'feathered':
+                    // Mirror the left eyebrow template to show right eyebrow in gallery
+                    pathData = 'M14,10 Q14,10 14,10 Q14,10 14,10 Q14,10 12,10 Q12,10 12,10 Q12,10 11,11 Q11,11 11,11 Q11,11 11,11 Q11,11 11,12 Q11,12 11,12 Q11,12 11,12 Q11,12 11,13 Q11,13 11,13 Q11,13 11,14 Q11,14 11,14 Q11,14 11,14 Q11,14 11,15 Q11,15 11,16 Q11,16 11,17 Q11,17 12,17 Q12,17 12,17 Q12,17 12,18 Q12,18 12,18 Q12,18 13,18 Q13,18 13,18 Q13,18 14,18 Q14,18 14,18 Q14,18 14,18 Q14,18 15,18 Q15,18 16,19 Q16,19 16,19 Q16,19 17,19 Q17,19 17,19 Q17,19 17,19 Q17,19 18,19 Q18,19 19,19 Q19,19 19,19 Q19,19 20,19 Q20,19 20,19 Q20,19 21,19 Q21,19 21,19 Q21,19 21,19 Q21,19 22,19 Q22,19 23,19 Q23,19 23,19 Q23,19 24,19 Q24,19 24,19 Q24,19 25,19 Q25,19 25,19 Q25,19 26,19 Q26,19 27,19 Q27,19 27,19 Q27,19 28,19 Q28,19 28,19 Q28,19 29,19 Q29,19 29,19 Q29,19 30,19 Q30,19 30,19 Q30,19 31,19 Q31,19 31,19 Q31,19 32,19 Q32,19 33,19 Q33,19 34,19 Q34,19 35,19 Q35,19 36,19 Q36,19 37,19 Q37,19 37,19 Q37,19 38,19 Q38,19 38,19 Q38,19 39,19 Q39,19 40,19 Q40,19 41,19 Q41,19 42,19 Q42,19 43,19 Q43,19 45,19 Q45,19 46,19 Q46,19 47,19 Q47,19 48,19 Q48,19 48,19 Q48,19 49,19 Q49,19 49,19 Q49,19 50,19 Q50,19 50,19 Q50,19 51,19 Q51,19 52,19 Q52,19 53,20 Q53,20 54,20 Q54,20 55,20 Q55,20 56,20 Q56,20 56,20 Q56,20 56,20 Q56,20 57,20 Q57,20 57,20 Q57,20 58,20 Q58,20 59,21 Q59,21 60,21 Q60,21 60,21 Q60,21 61,21 Q61,21 61,21 Q61,21 62,21 Q62,21 62,21 Q62,21 63,21 Q63,21 64,22 Q64,22 64,22 Q64,22 65,22 Q65,22 66,23 Q66,23 66,23 Q66,23 66,23 Q66,23 67,23 Q67,23 68,24 Q68,24 68,24 Q68,24 69,24 Q69,24 69,24 Q69,24 70,25 Q70,25 71,25 Q71,25 71,25 Q71,25 71,25 Q71,25 72,25 Q72,25 72,26 Q72,26 73,26 Q73,26 73,26 Q73,26 74,26 Q74,26 75,27 Q75,27 75,27 Q75,27 76,27 Q76,27 76,27 Q76,27 77,27 Q77,27 77,27 Q77,27 77,28 Q77,28 78,28 Q78,28 77,27 Q77,27 77,27 Q77,27 77,27 Q77,27 76,26 Q76,26 76,26 Q76,26 76,25 Q76,25 75,25 Q75,25 75,25 Q75,25 75,24 Q75,24 75,24 Q75,24 74,23 Q74,23 74,23 Q74,23 74,23 Q74,23 73,22 Q73,22 73,22 Q73,22 73,21 Q73,21 72,21 Q72,21 72,21 Q72,21 72,20 Q72,20 71,20 Q71,20 71,19 Q71,19 71,19 Q71,19 70,18 Q70,18 70,18 Q70,18 69,18 Q69,18 69,17 Q69,17 69,17 Q69,17 69,16 Q69,16 68,15 Q68,15 68,15 Q68,15 67,15 Q67,15 67,14 Q67,14 66,14 Q66,14 66,14 Q66,14 66,13 Q66,13 65,13 Q65,13 65,13 Q65,13 65,13 Q65,13 64,12 Q64,12 64,12 Q64,12 63,12 Q63,12 63,12 Q63,12 62,11 Q62,11 62,11 Q62,11 62,11 Q62,11 61,11 Q61,11 61,11 Q61,11 60,11 Q60,11 60,11 Q60,11 60,11 Q60,11 59,11 Q59,11 59,11 Q59,11 14,10';
+                    break;
+                case 'newstyle':
+                    pathData = 'M15,14 Q15,14 15,14 Q15,14 14,15 Q14,15 14,15 Q14,15 14,15 Q14,15 14,16 Q14,16 14,16 Q14,16 14,16 Q14,16 14,17 Q14,17 14,17 Q14,17 14,17 Q14,17 14,18 Q14,18 14,18 Q14,18 14,19 Q14,19 14,19 Q14,19 14,19 Q14,19 14,19 Q14,19 15,19 Q15,19 15,20 Q15,20 16,20 Q16,20 16,20 Q16,20 17,20 Q17,20 17,20 Q17,20 18,20 Q18,20 18,20 Q18,20 19,20 Q19,20 19,20 Q19,20 19,20 Q19,20 20,20 Q20,20 20,20 Q20,20 21,20 Q21,20 21,20 Q21,20 21,20 Q21,20 22,20 Q22,20 22,20 Q22,20 23,20 Q23,20 23,20 Q23,20 23,20 Q23,20 24,20 Q24,20 25,20 Q25,20 25,20 Q25,20 26,20 Q26,20 26,20 Q26,20 26,20 Q26,20 27,20 Q27,20 28,19 Q28,19 29,19 Q29,19 30,19 Q30,19 31,19 Q31,19 31,19 Q31,19 32,19 Q32,19 32,18 Q32,18 32,18 Q32,18 33,18 Q33,18 33,18 Q33,18 34,18 Q34,18 34,18 Q34,18 35,18 Q35,18 35,18 Q35,18 36,17 Q36,17 36,17 Q36,17 37,17 Q37,17 37,17 Q37,17 38,17 Q38,17 38,17 Q38,17 39,17 Q39,17 39,17 Q39,17 40,17 Q40,17 40,17 Q40,17 41,17 Q41,17 42,17 Q42,17 42,16 Q42,16 43,16 Q43,16 43,16 Q43,16 44,16 Q44,16 45,16 Q45,16 45,16 Q45,16 46,16 Q46,16 46,16 Q46,16 47,16 Q47,16 47,16 Q47,16 48,16 Q48,16 48,16 Q48,16 49,16 Q49,16 49,16 Q49,16 49,16 Q49,16 50,16 Q50,16 50,16 Q50,16 51,16 Q51,16 51,16 Q51,16 52,16 Q52,16 52,16 Q52,16 53,16 Q53,16 53,16 Q53,16 54,16 Q54,16 54,16 Q54,16 55,16 Q55,16 55,16 Q55,16 55,16 Q55,16 56,16 Q56,16 56,16 Q56,16 56,16 Q56,16 57,16 Q57,16 57,16 Q57,16 57,16 Q57,16 58,16 Q58,16 58,16 Q58,16 59,16 Q59,16 59,16 Q59,16 59,16 Q59,16 60,16 Q60,16 60,16 Q60,16 61,16 Q61,16 61,16 Q61,16 62,15 Q62,15 62,15 Q62,15 63,15 Q63,15 64,15 Q64,15 64,15 Q64,15 65,15 Q65,15 65,15 Q65,15 65,15 Q65,15 66,15 Q66,15 66,15 Q66,15 67,15 Q67,15 67,15 Q67,15 68,15 Q68,15 68,15 Q68,15 69,15 Q69,15 69,15 Q69,15 69,15 Q69,15 69,15 Q69,15 70,15 Q70,15 71,15 Q71,15 71,15 Q71,15 72,15 Q72,15 72,15 Q72,15 73,15 Q73,15 73,15 Q73,15 74,15 Q74,15 74,15 Q74,15 75,15 Q75,15 75,15 Q75,15 76,15 Q76,15 76,15 Q76,15 76,16 Q76,16 77,16 Q77,16 77,16 Q77,16 78,16 Q78,16 78,16 Q78,16 79,16 Q79,16 79,16 Q79,16 80,16 Q80,16 80,16 Q80,16 80,17 Q80,17 81,17 Q81,17 81,17 Q81,17 81,17 Q81,17 82,17 Q82,17 83,17 Q83,17 83,17 Q83,17 84,18 Q84,18 84,18 Q84,18 85,18 Q85,18 84,17 Q84,17 83,17 Q83,17 83,17 Q83,17 83,16 Q83,16 82,16 Q82,16 82,16 Q82,16 82,15 Q82,15 81,15 Q81,15 81,15 Q81,15 81,14 Q81,14 80,14 Q80,14 80,13 Q80,13 79,13 Q79,13 79,13 Q79,13 79,12 Q79,12 78,12 Q78,12 78,12 Q78,12 77,12 Q77,12 77,12 Q77,12 76,11 Q76,11 76,11 Q76,11 76,11 Q76,11 76,11 Q76,11 75,10 Q75,10 75,10 Q75,10 74,10 Q74,10 73,9 Q73,9 73,9 Q73,9 73,9 Q73,9 73,9 Q73,9 72,9 Q72,9 72,9 Q72,9 71,9 Q71,9 71,9 Q71,9 71,9 Q71,9 70,9 Q70,9 70,9 Q70,9 70,9 Q70,9 70,9 Q70,9 69,8 Q69,8 69,8 Q69,8 68,8 Q68,8 68,8 Q68,8 68,8 Q68,8 68,8 Q68,8 67,8 Q67,8 67,8 Q67,8 66,8 Q66,8 66,8 Q66,8 66,8 Q66,8 65,7 Q65,7 15,14';
+                    break;
+                case 'custome1' :     
+                    pathData  = 'M13,20 Q13,20 12,20 Q12,20 12,20 Q12,20 12,20 Q12,20 12,21 Q12,21 11,21 Q11,21 11,21 Q11,21 11,22 Q11,22 11,22 Q11,22 10,23 Q10,23 10,23 Q10,23 10,24 Q10,24 10,24 Q10,24 10,24 Q10,24 10,24 Q10,24 10,25 Q10,25 10,26 Q10,26 10,26 Q10,26 10,26 Q10,26 10,26 Q10,26 11,26 Q11,26 11,26 Q11,26 11,26 Q11,26 12,27 Q12,27 12,27 Q12,27 12,27 Q12,27 13,27 Q13,27 13,27 Q13,27 14,27 Q14,27 14,27 Q14,27 14,27 Q14,27 14,27 Q14,27 15,27 Q15,27 15,27 Q15,27 16,27 Q16,27 16,27 Q16,27 17,26 Q17,26 17,26 Q17,26 17,26 Q17,26 18,26 Q18,26 18,26 Q18,26 19,26 Q19,26 19,26 Q19,26 19,26 Q19,26 20,26 Q20,26 20,26 Q20,26 21,26 Q21,26 21,25 Q21,25 22,25 Q22,25 23,25 Q23,25 23,25 Q23,25 23,25 Q23,25 24,25 Q24,25 24,25 Q24,25 25,25 Q25,25 25,25 Q25,25 26,25 Q26,25 26,25 Q26,25 26,25 Q26,25 27,25 Q27,25 27,25 Q27,25 27,25 Q27,25 28,25 Q28,25 28,25 Q28,25 30,24 Q30,24 30,24 Q30,24 30,24 Q30,24 31,24 Q31,24 31,24 Q31,24 32,24 Q32,24 32,24 Q32,24 32,24 Q32,24 33,24 Q33,24 34,24 Q34,24 34,24 Q34,24 34,23 Q34,23 34,23 Q34,23 35,23 Q35,23 35,23 Q35,23 36,23 Q36,23 36,23 Q36,23 36,23 Q36,23 37,23 Q37,23 37,23 Q37,23 38,23 Q38,23 38,23 Q38,23 39,22 Q39,22 39,22 Q39,22 39,22 Q39,22 40,22 Q40,22 40,22 Q40,22 41,22 Q41,22 41,22 Q41,22 42,22 Q42,22 42,22 Q42,22 42,22 Q42,22 43,22 Q43,22 43,21 Q43,21 44,21 Q44,21 44,21 Q44,21 44,21 Q44,21 45,21 Q45,21 45,21 Q45,21 46,21 Q46,21 46,21 Q46,21 47,21 Q47,21 47,21 Q47,21 47,21 Q47,21 47,21 Q47,21 48,21 Q48,21 48,20 Q48,20 48,20 Q48,20 49,20 Q49,20 49,20 Q49,20 50,20 Q50,20 50,20 Q50,20 50,20 Q50,20 51,20 Q51,20 51,20 Q51,20 52,20 Q52,20 52,20 Q52,20 53,19 Q53,19 53,19 Q53,19 54,19 Q54,19 54,19 Q54,19 54,19 Q54,19 55,19 Q55,19 55,19 Q55,19 56,19 Q56,19 56,19 Q56,19 57,19 Q57,19 57,19 Q57,19 57,19 Q57,19 57,19 Q57,19 58,19 Q58,19 58,18 Q58,18 59,18 Q59,18 60,18 Q60,18 60,18 Q60,18 61,18 Q61,18 61,18 Q61,18 61,18 Q61,18 62,18 Q62,18 62,17 Q62,17 63,17 Q63,17 63,17 Q63,17 63,17 Q63,17 64,17 Q64,17 64,17 Q64,17 64,17 Q64,17 65,17 Q65,17 65,17 Q65,17 66,17 Q66,17 66,17 Q66,17 66,17 Q66,17 67,17 Q67,17 67,17 Q67,17 67,17 Q67,17 68,17 Q68,17 68,17 Q68,17 68,17 Q68,17 69,17 Q69,17 69,16 Q69,16 69,16 Q69,16 69,16 Q69,16 70,16 Q70,16 70,16 Q70,16 71,16 Q71,16 71,16 Q71,16 72,16 Q72,16 72,16 Q72,16 73,16 Q73,16 73,16 Q73,16 74,16 Q74,16 74,16 Q74,16 74,16 Q74,16 75,16 Q75,16 75,16 Q75,16 75,16 Q75,16 76,16 Q76,16 76,16 Q76,16 76,16 Q76,16 77,16 Q77,16 77,16 Q77,16 77,16 Q77,16 78,16 Q78,16 78,16 Q78,16 79,16 Q79,16 79,16 Q79,16 79,16 Q79,16 80,16 Q80,16 80,16 Q80,16 81,16 Q81,16 81,16 Q81,16 81,16 Q81,16 82,16 Q82,16 82,16 Q82,16 83,16 Q83,16 83,16 Q83,16 83,16 Q83,16 83,16 Q83,16 84,16 Q84,16 84,16 Q84,16 85,16 Q85,16 85,16 Q85,16 85,16 Q85,16 86,16 Q86,16 86,16 Q86,16 86,16 Q86,16 87,16 Q87,16 87,16 Q87,16 87,16 Q87,16 87,16 Q87,16 88,16 Q88,16 88,16 Q88,16 88,16 Q88,16 89,16 Q89,16 89,16 Q89,16 89,16 Q89,16 90,16 Q90,16 90,16 Q90,16 90,16 Q90,16 89,16 Q89,16 89,16 Q89,16 88,16 Q88,16 88,16 Q88,16 88,16 Q88,16 88,16 Q88,16 87,16 Q87,16 87,15 Q87,15 86,15 Q86,15 86,15 Q86,15 85,15 Q85,15 85,15 Q85,15 85,15 Q85,15 84,14 Q84,14 84,14 Q84,14 84,14 Q84,14 83,14 Q83,14 83,14 Q83,14 82,14 Q82,14 82,14 Q82,14 82,14 Q82,14 81,14 Q81,14 81,14 Q81,14 81,14 Q81,14 80,14 Q80,14 80,13 Q80,13 80,13 Q80,13 79,13 Q79,13 79,13 Q79,13 79,13 Q79,13 78,13 Q78,13 78,13 Q78,13 78,12 Q78,12 78,12 Q78,12 77,12 Q77,12 76,12 Q76,12 76,12 Q76,12 76,12 Q76,12 76,12 Q76,12 75,12 Q75,12 75,12 Q75,12 74,12 Q74,12 74,12 Q74,12 74,11 Q74,11 74,11 Q74,11 73,11 Q73,11 73,11 Q73,11 72,11 Q72,11 72,11 Q72,11 72,11 Q72,11 72,11 Q72,11 71,11 Q71,11 70,11 Q70,11 69,11 Q69,11 69,11 Q69,11 69,11 Q69,11 68,11 Q68,11 68,11 Q68,11 68,10 Q68,10 68,10 Q68,10 67,10 Q67,10 67,10 Q67,10 66,10 Q66,10 66,9 Q66,9 66,9 Q66,9 66,9 Q66,9 65,9 Q65,9 65,9 Q65,9 64,9 Q64,9 64,9 Q64,9 64,9 Q64,9 64,8 Q64,8 63,8 Q63,8 63,8 Q63,8 63,8 Q63,8 62,8 Q62,8 62,8 Q62,8 62,8 Q62,8 62,8 Q62,8 61,8 Q61,8 61,8 Q61,8 61,8 Q61,8 60,7 Q60,7 60,7 Q60,7 60,7 Q60,7 60,7 Q60,7 59,7 Q59,7 59,7 Q59,7 58,7 Q58,7 58,7 Q58,7 58,7 Q58,7 57,7 Q57,7 57,7 Q57,7 56,7 Q56,7 56,7 Q56,7 56,7 Q56,7 55,7 Q55,7 55,7 Q55,7 54,7 Q54,7 54,7 Q54,7 54,8 Q54,8 53,8 Q53,8 53,8 Q53,8 53,8 Q53,8 52,9 Q52,9 52,9 Q52,9 52,9 Q52,9 52,9 Q52,9 51,9 Q51,9 51,9 Q51,9 51,9 Q51,9 50,9 Q50,9 50,10 Q50,10 50,10 Q50,10 50,10 Q50,10 49,10 Q49,10 49,10 Q49,10 49,10 Q49,10 48,10 Q48,10 48,11 Q48,11 48,11 Q48,11 47,11 Q47,11 47,11 Q47,11 47,11 Q47,11 46,11 Q46,11 46,12 Q46,12 46,12 Q46,12 45,12 Q45,12 45,12 Q45,12 44,12 Q44,12 44,12 Q44,12 43,13 Q43,13 43,13 Q43,13 43,13 Q43,13 42,13 Q42,13 42,13 Q42,13 42,13 Q42,13 41,13 Q41,13 13,20';
+                    break;
+                case 'softturn' :     
+                    pathData = 'M13,21 Q13,21 12,22 Q12,22 12,22 Q12,22 12,22 Q12,22 12,23 Q12,23 12,23 Q12,23 12,24 Q12,24 12,24 Q12,24 12,25 Q12,25 12,25 Q12,25 12,26 Q12,26 12,26 Q12,26 12,26 Q12,26 12,26 Q12,26 12,27 Q12,27 12,27 Q12,27 13,27 Q13,27 13,27 Q13,27 13,27 Q13,27 14,27 Q14,27 14,28 Q14,28 14,28 Q14,28 14,27 Q14,27 15,27 Q15,27 15,27 Q15,27 16,27 Q16,27 16,27 Q16,27 17,27 Q17,27 17,27 Q17,27 18,27 Q18,27 18,26 Q18,26 18,26 Q18,26 19,26 Q19,26 19,26 Q19,26 20,26 Q20,26 20,26 Q20,26 20,26 Q20,26 20,26 Q20,26 21,26 Q21,26 21,26 Q21,26 21,26 Q21,26 22,26 Q22,26 22,26 Q22,26 22,25 Q22,25 23,25 Q23,25 24,25 Q24,25 24,25 Q24,25 25,25 Q25,25 25,25 Q25,25 25,25 Q25,25 26,24 Q26,24 26,24 Q26,24 26,24 Q26,24 27,24 Q27,24 27,24 Q27,24 28,24 Q28,24 28,23 Q28,23 28,23 Q28,23 29,23 Q29,23 30,23 Q30,23 30,23 Q30,23 30,23 Q30,23 31,23 Q31,23 31,22 Q31,22 32,22 Q32,22 32,22 Q32,22 32,22 Q32,22 32,22 Q32,22 33,22 Q33,22 33,22 Q33,22 34,22 Q34,22 34,22 Q34,22 35,22 Q35,22 36,22 Q36,22 36,22 Q36,22 37,22 Q37,22 37,22 Q37,22 37,22 Q37,22 38,22 Q38,22 38,21 Q38,21 39,21 Q39,21 39,21 Q39,21 39,21 Q39,21 40,21 Q40,21 40,21 Q40,21 41,21 Q41,21 41,21 Q41,21 42,21 Q42,21 42,21 Q42,21 43,21 Q43,21 43,20 Q43,20 43,20 Q43,20 44,20 Q44,20 44,20 Q44,20 45,20 Q45,20 45,20 Q45,20 46,19 Q46,19 46,19 Q46,19 46,19 Q46,19 46,19 Q46,19 47,19 Q47,19 47,19 Q47,19 47,19 Q47,19 48,19 Q48,19 48,19 Q48,19 49,18 Q49,18 50,18 Q50,18 50,18 Q50,18 50,18 Q50,18 51,18 Q51,18 51,18 Q51,18 51,18 Q51,18 52,18 Q52,18 52,18 Q52,18 52,18 Q52,18 53,18 Q53,18 54,18 Q54,18 54,18 Q54,18 55,18 Q55,18 55,18 Q55,18 55,18 Q55,18 56,18 Q56,18 56,17 Q56,17 56,17 Q56,17 56,17 Q56,17 57,17 Q57,17 57,17 Q57,17 58,17 Q58,17 58,17 Q58,17 58,17 Q58,17 59,17 Q59,17 59,17 Q59,17 60,17 Q60,17 60,17 Q60,17 60,17 Q60,17 60,17 Q60,17 61,17 Q61,17 61,17 Q61,17 61,17 Q61,17 62,17 Q62,17 63,17 Q63,17 63,17 Q63,17 64,17 Q64,17 64,17 Q64,17 64,17 Q64,17 65,17 Q65,17 65,17 Q65,17 66,17 Q66,17 66,17 Q66,17 66,17 Q66,17 67,17 Q67,17 68,17 Q68,17 68,17 Q68,17 68,17 Q68,17 69,17 Q69,17 69,17 Q69,17 70,18 Q70,18 71,18 Q71,18 71,18 Q71,18 71,18 Q71,18 72,18 Q72,18 72,18 Q72,18 73,18 Q73,18 73,19 Q73,19 74,19 Q74,19 74,19 Q74,19 75,19 Q75,19 75,19 Q75,19 75,19 Q75,19 76,19 Q76,19 76,20 Q76,20 76,20 Q76,20 77,20 Q77,20 77,20 Q77,20 78,20 Q78,20 78,20 Q78,20 78,20 Q78,20 78,20 Q78,20 79,21 Q79,21 79,21 Q79,21 79,21 Q79,21 80,21 Q80,21 80,21 Q80,21 80,21 Q80,21 82,21 Q82,21 82,22 Q82,22 83,22 Q83,22 84,22 Q84,22 84,22 Q84,22 84,23 Q84,23 84,23 Q84,23 85,23 Q85,23 85,23 Q85,23 86,23 Q86,23 86,23 Q86,23 86,23 Q86,23 86,23 Q86,23 87,24 Q87,24 87,24 Q87,24 87,24 Q87,24 88,24 Q88,24 88,24 Q88,24 88,24 Q88,24 88,24 Q88,24 88,23 Q88,23 88,23 Q88,23 88,23 Q88,23 88,22 Q88,22 87,22 Q87,22 87,22 Q87,22 87,21 Q87,21 86,21 Q86,21 86,21 Q86,21 86,21 Q86,21 86,21 Q86,21 85,21 Q85,21 85,20 Q85,20 84,20 Q84,20 84,20 Q84,20 84,20 Q84,20 84,20 Q84,20 83,19 Q83,19 83,19 Q83,19 82,19 Q82,19 82,19 Q82,19 82,18 Q82,18 82,18 Q82,18 81,18 Q81,18 81,17 Q81,17 80,17 Q80,17 80,17 Q80,17 80,17 Q80,17 79,16 Q79,16 79,16 Q79,16 79,16 Q79,16 78,16 Q78,16 78,15 Q78,15 77,15 Q77,15 77,15 Q77,15 77,15 Q77,15 77,15 Q77,15 76,15 Q76,15 76,14 Q76,14 76,14 Q76,14 75,14 Q75,14 75,14 Q75,14 74,14 Q74,14 74,14 Q74,14 73,13 Q73,13 73,13 Q73,13 73,13 Q73,13 73,13 Q73,13 72,13 Q72,13 72,13 Q72,13 72,12 Q72,12 71,12 Q71,12 71,12 Q71,12 71,12 Q71,12 71,12 Q71,12 70,12 Q70,12 69,12 Q69,12 69,12 Q69,12 69,12 Q69,12 68,12 Q68,12 68,11 Q68,11 67,11 Q67,11 67,11 Q67,11 67,11 Q67,11 67,11 Q67,11 66,11 Q66,11 66,11 Q66,11 65,11 Q65,11 65,10 Q65,10 65,10 Q65,10 65,10 Q65,10 64,10 Q64,10 64,10 Q64,10 63,10 Q63,10 63,10 Q63,10 62,10 Q62,10 62,10 Q62,10 61,10 Q61,10 61,10 Q61,10 61,10 Q61,10 61,10 Q61,10 60,10 Q60,10 60,10 Q60,10 59,10 Q59,10 59,10 Q59,10 59,10 Q59,10 59,10 Q59,10 58,10 Q58,10 58,10 Q58,10 57,10 Q57,10 57,10 Q57,10 57,10 Q57,10 56,10 Q56,10 56,10 Q56,10 56,10 Q56,10 55,10 Q55,10 55,10 Q55,10 55,10 Q55,10 54,10 Q54,10 54,11 Q54,11 54,11 Q54,11 13,21';
+                    break;
+                case 'mooncurse' : 
+                    pathData = 'M12,21 Q12,21 11,21 Q11,21 11,21 Q11,21 11,22 Q11,22 11,22 Q11,22 11,22 Q11,22 11,23 Q11,23 11,23 Q11,23 11,24 Q11,24 11,24 Q11,24 11,24 Q11,24 11,24 Q11,24 11,25 Q11,25 11,25 Q11,25 12,25 Q12,25 12,25 Q12,25 12,25 Q12,25 13,26 Q13,26 13,26 Q13,26 13,26 Q13,26 13,26 Q13,26 14,26 Q14,26 14,26 Q14,26 14,26 Q14,26 15,26 Q15,26 15,26 Q15,26 16,26 Q16,26 16,26 Q16,26 17,26 Q17,26 17,26 Q17,26 17,26 Q17,26 17,26 Q17,26 18,26 Q18,26 18,26 Q18,26 19,25 Q19,25 19,25 Q19,25 19,25 Q19,25 20,25 Q20,25 21,24 Q21,24 21,24 Q21,24 22,24 Q22,24 22,23 Q22,23 22,23 Q22,23 23,23 Q23,23 23,23 Q23,23 24,23 Q24,23 25,23 Q25,23 25,23 Q25,23 26,23 Q26,23 26,23 Q26,23 27,22 Q27,22 27,22 Q27,22 28,22 Q28,22 28,21 Q28,21 29,21 Q29,21 30,21 Q30,21 30,21 Q30,21 30,21 Q30,21 31,20 Q31,20 32,20 Q32,20 32,20 Q32,20 32,20 Q32,20 32,20 Q32,20 33,20 Q33,20 33,20 Q33,20 34,20 Q34,20 34,20 Q34,20 34,19 Q34,19 35,19 Q35,19 36,19 Q36,19 37,19 Q37,19 37,19 Q37,19 38,18 Q38,18 38,18 Q38,18 38,18 Q38,18 39,18 Q39,18 40,18 Q40,18 40,17 Q40,17 41,17 Q41,17 41,17 Q41,17 41,17 Q41,17 42,16 Q42,16 43,16 Q43,16 44,16 Q44,16 44,16 Q44,16 44,16 Q44,16 45,16 Q45,16 46,15 Q46,15 46,15 Q46,15 47,15 Q47,15 47,15 Q47,15 47,15 Q47,15 47,15 Q47,15 48,15 Q48,15 48,15 Q48,15 49,15 Q49,15 49,15 Q49,15 50,14 Q50,14 50,14 Q50,14 50,14 Q50,14 51,14 Q51,14 52,14 Q52,14 52,14 Q52,14 53,14 Q53,14 54,14 Q54,14 54,14 Q54,14 54,14 Q54,14 55,14 Q55,14 55,14 Q55,14 55,14 Q55,14 56,14 Q56,14 56,13 Q56,13 56,13 Q56,13 57,13 Q57,13 57,13 Q57,13 58,13 Q58,13 58,13 Q58,13 58,13 Q58,13 59,13 Q59,13 59,13 Q59,13 60,13 Q60,13 61,13 Q61,13 62,13 Q62,13 63,14 Q63,14 63,14 Q63,14 63,14 Q63,14 63,14 Q63,14 64,14 Q64,14 64,14 Q64,14 65,14 Q65,14 65,14 Q65,14 66,15 Q66,15 66,15 Q66,15 67,15 Q67,15 68,15 Q68,15 69,15 Q69,15 70,15 Q70,15 70,16 Q70,16 70,16 Q70,16 71,17 Q71,17 71,17 Q71,17 72,17 Q72,17 72,17 Q72,17 73,18 Q73,18 74,18 Q74,18 74,18 Q74,18 74,18 Q74,18 75,18 Q75,18 75,19 Q75,19 76,19 Q76,19 76,19 Q76,19 77,19 Q77,19 77,19 Q77,19 78,20 Q78,20 79,20 Q79,20 79,21 Q79,21 79,21 Q79,21 80,21 Q80,21 80,21 Q80,21 81,22 Q81,22 81,22 Q81,22 82,22 Q82,22 82,22 Q82,22 83,22 Q83,22 83,22 Q83,22 84,23 Q84,23 84,23 Q84,23 85,23 Q85,23 86,24 Q86,24 86,24 Q86,24 86,24 Q86,24 87,24 Q87,24 87,25 Q87,25 88,25 Q88,25 88,25 Q88,25 88,25 Q88,25 88,25 Q88,25 88,25 Q88,25 88,24 Q88,24 88,24 Q88,24 88,24 Q88,24 88,23 Q88,23 88,23 Q88,23 88,23 Q88,23 87,23 Q87,23 87,22 Q87,22 87,22 Q87,22 87,21 Q87,21 86,21 Q86,21 86,21 Q86,21 86,21 Q86,21 86,20 Q86,20 85,20 Q85,20 85,20 Q85,20 85,19 Q85,19 85,19 Q85,19 84,19 Q84,19 84,19 Q84,19 84,19 Q84,19 84,18 Q84,18 83,18 Q83,18 83,18 Q83,18 83,17 Q83,17 82,17 Q82,17 82,17 Q82,17 82,17 Q82,17 82,17 Q82,17 81,17 Q81,17 81,16 Q81,16 81,16 Q81,16 81,15 Q81,15 81,15 Q81,15 80,15 Q80,15 80,15 Q80,15 80,14 Q80,14 80,14 Q80,14 79,14 Q79,14 79,13 Q79,13 79,13 Q79,13 78,13 Q78,13 78,13 Q78,13 78,13 Q78,13 77,13 Q77,13 77,13 Q77,13 76,13 Q76,13 76,13 Q76,13 76,13 Q76,13 76,12 Q76,12 75,12 Q75,12 75,12 Q75,12 74,12 Q74,12 74,12 Q74,12 74,12 Q74,12 74,12 Q74,12 73,11 Q73,11 73,11 Q73,11 73,11 Q73,11 72,11 Q72,11 72,11 Q72,11 71,10 Q71,10 71,10 Q71,10 71,10 Q71,10 70,10 Q70,10 70,10 Q70,10 70,9 Q70,9 70,9 Q70,9 69,9 Q69,9 69,9 Q69,9 69,9 Q69,9 68,8 Q68,8 68,8 Q68,8 67,8 Q67,8 67,8 Q67,8 66,8 Q66,8 66,8 Q66,8 66,8 Q66,8 65,8 Q65,8 65,8 Q65,8 65,8 Q65,8 64,7 Q64,7 64,7 Q64,7 64,7 Q64,7 64,7 Q64,7 63,7 Q63,7 62,7 Q62,7 62,7 Q62,7 62,7 Q62,7 62,7 Q62,7 61,7 Q61,7 61,7 Q61,7 60,7 Q60,7 60,6 Q60,6 60,6 Q60,6 59,6 Q59,6 59,6 Q59,6 58,6 Q58,6 58,6 Q58,6 57,6 Q57,6 57,6 Q57,6 57,6 Q57,6 57,6 Q57,6 56,6 Q56,6 56,6 Q56,6 56,6 Q56,6 56,6 Q56,6 55,6 Q55,6 55,6 Q55,6 55,6 Q55,6 55,6 Q55,6 54,6 Q54,6 54,6 Q54,6 53,6 Q53,6 53,6 Q53,6 53,6 Q53,6 52,6 Q52,6 52,6 Q52,6 51,6 Q51,6 51,6 Q51,6 51,6 Q51,6 50,6 Q50,6 50,6 Q50,6 50,6 Q50,6 49,6 Q49,6 49,6 Q49,6 48,6 Q48,6 12,21';
+                    break;
+                case 'flat':    
+                    pathData = 'M12,18 Q12,18 11,18 Q11,18 11,18 Q11,18 11,18 Q11,18 11,19 Q11,19 10,19 Q10,19 10,19 Q10,19 10,20 Q10,20 10,20 Q10,20 10,20 Q10,20 10,20 Q10,20 10,21 Q10,21 10,22 Q10,22 11,22 Q11,22 11,22 Q11,22 12,23 Q12,23 12,23 Q12,23 12,23 Q12,23 12,23 Q12,23 13,23 Q13,23 13,23 Q13,23 14,23 Q14,23 14,23 Q14,23 14,23 Q14,23 14,23 Q14,23 15,23 Q15,23 16,23 Q16,23 16,23 Q16,23 16,23 Q16,23 16,23 Q16,23 17,23 Q17,23 17,23 Q17,23 17,23 Q17,23 18,23 Q18,23 18,23 Q18,23 19,23 Q19,23 19,23 Q19,23 20,22 Q20,22 20,22 Q20,22 21,22 Q21,22 21,22 Q21,22 21,22 Q21,22 22,21 Q22,21 22,21 Q22,21 23,21 Q23,21 23,21 Q23,21 23,21 Q23,21 24,21 Q24,21 24,21 Q24,21 25,20 Q25,20 25,20 Q25,20 26,20 Q26,20 26,20 Q26,20 26,20 Q26,20 27,20 Q27,20 27,20 Q27,20 28,19 Q28,19 28,19 Q28,19 28,19 Q28,19 29,19 Q29,19 30,19 Q30,19 30,19 Q30,19 31,19 Q31,19 31,19 Q31,19 32,19 Q32,19 32,19 Q32,19 33,19 Q33,19 33,19 Q33,19 33,19 Q33,19 34,19 Q34,19 35,18 Q35,18 35,18 Q35,18 36,18 Q36,18 37,18 Q37,18 38,18 Q38,18 39,17 Q39,17 39,17 Q39,17 40,17 Q40,17 41,17 Q41,17 42,17 Q42,17 42,17 Q42,17 43,17 Q43,17 44,16 Q44,16 44,16 Q44,16 45,16 Q45,16 46,16 Q46,16 46,16 Q46,16 48,16 Q48,16 49,15 Q49,15 50,15 Q50,15 50,15 Q50,15 51,15 Q51,15 52,15 Q52,15 53,15 Q53,15 53,15 Q53,15 54,15 Q54,15 55,15 Q55,15 55,15 Q55,15 56,15 Q56,15 57,14 Q57,14 58,14 Q58,14 59,14 Q59,14 60,14 Q60,14 60,14 Q60,14 61,13 Q61,13 62,13 Q62,13 63,13 Q63,13 63,13 Q63,13 64,13 Q64,13 65,13 Q65,13 65,13 Q65,13 66,13 Q66,13 66,13 Q66,13 67,13 Q67,13 67,13 Q67,13 68,13 Q68,13 69,12 Q69,12 69,12 Q69,12 70,12 Q70,12 70,12 Q70,12 71,12 Q71,12 71,12 Q71,12 72,12 Q72,12 73,12 Q73,12 73,12 Q73,12 74,12 Q74,12 75,12 Q75,12 76,12 Q76,12 76,12 Q76,12 77,12 Q77,12 77,12 Q77,12 78,12 Q78,12 78,12 Q78,12 79,12 Q79,12 79,12 Q79,12 80,12 Q80,12 80,12 Q80,12 80,12 Q80,12 81,12 Q81,12 81,12 Q81,12 82,12 Q82,12 82,12 Q82,12 83,12 Q83,12 84,12 Q84,12 85,12 Q85,12 85,12 Q85,12 85,12 Q85,12 86,12 Q86,12 86,12 Q86,12 87,12 Q87,12 87,12 Q87,12 88,12 Q88,12 88,12 Q88,12 88,11 Q88,11 87,11 Q87,11 86,10 Q86,10 86,10 Q86,10 86,10 Q86,10 85,10 Q85,10 85,10 Q85,10 85,9 Q85,9 84,9 Q84,9 84,9 Q84,9 83,9 Q83,9 83,8 Q83,8 83,8 Q83,8 82,8 Q82,8 81,7 Q81,7 81,7 Q81,7 80,7 Q80,7 80,7 Q80,7 80,7 Q80,7 79,7 Q79,7 79,7 Q79,7 78,6 Q78,6 77,6 Q77,6 77,6 Q77,6 76,5 Q76,5 76,5 Q76,5 75,5 Q75,5 75,5 Q75,5 74,5 Q74,5 74,5 Q74,5 73,4 Q73,4 73,4 Q73,4 72,4 Q72,4 71,4 Q71,4 71,4 Q71,4 71,4 Q71,4 70,4 Q70,4 69,3 Q69,3 69,3 Q69,3 69,3 Q69,3 68,3 Q68,3 68,3 Q68,3 67,3 Q67,3 67,3 Q67,3 67,3 Q67,3 12,18';
+                    break;
+                case 'mooncurve':
+                    pathData = 'M12,24 Q12,24 12,23 Q12,23 12,24 Q12,24 13,24 Q13,24 13,24 Q13,24 13,25 Q13,25 13,25 Q13,25 13,25 Q13,25 13,25 Q13,25 13,26 Q13,26 13,26 Q13,26 13,26 Q13,26 14,27 Q14,27 14,27 Q14,27 14,27 Q14,27 15,27 Q15,27 15,27 Q15,27 15,27 Q15,27 16,27 Q16,27 16,27 Q16,27 16,27 Q16,27 16,27 Q16,27 17,27 Q17,27 17,27 Q17,27 18,27 Q18,27 18,27 Q18,27 18,27 Q18,27 19,27 Q19,27 19,27 Q19,27 19,27 Q19,27 20,27 Q20,27 20,27 Q20,27 21,27 Q21,27 21,27 Q21,27 21,27 Q21,27 22,27 Q22,27 22,27 Q22,27 22,27 Q22,27 23,27 Q23,27 23,27 Q23,27 23,27 Q23,27 24,27 Q24,27 24,27 Q24,27 25,26 Q25,26 25,26 Q25,26 25,26 Q25,26 26,26 Q26,26 26,26 Q26,26 27,26 Q27,26 27,26 Q27,26 27,26 Q27,26 28,26 Q28,26 28,26 Q28,26 29,25 Q29,25 29,25 Q29,25 30,25 Q30,25 31,25 Q31,25 31,25 Q31,25 32,25 Q32,25 33,25 Q33,25 33,25 Q33,25 34,24 Q34,24 34,24 Q34,24 35,24 Q35,24 35,24 Q35,24 36,24 Q36,24 36,24 Q36,24 37,24 Q37,24 38,24 Q38,24 38,23 Q38,23 38,23 Q38,23 39,23 Q39,23 39,23 Q39,23 40,23 Q40,23 40,23 Q40,23 41,23 Q41,23 41,23 Q41,23 41,23 Q41,23 42,23 Q42,23 42,23 Q42,23 43,23 Q43,23 43,23 Q43,23 44,23 Q44,23 44,23 Q44,23 45,22 Q45,22 45,22 Q45,22 46,22 Q46,22 47,22 Q47,22 47,22 Q47,22 48,22 Q48,22 48,22 Q48,22 48,22 Q48,22 49,22 Q49,22 49,21 Q49,21 49,21 Q49,21 50,21 Q50,21 50,21 Q50,21 50,21 Q50,21 50,21 Q50,21 51,21 Q51,21 52,21 Q52,21 52,21 Q52,21 52,21 Q52,21 53,21 Q53,21 53,21 Q53,21 53,21 Q53,21 54,21 Q54,21 54,21 Q54,21 54,21 Q54,21 55,21 Q55,21 56,21 Q56,21 56,21 Q56,21 56,21 Q56,21 57,21 Q57,21 57,21 Q57,21 58,21 Q58,21 59,21 Q59,21 59,21 Q59,21 60,21 Q60,21 60,21 Q60,21 60,21 Q60,21 60,21 Q60,21 61,21 Q61,21 61,21 Q61,21 62,21 Q62,21 62,21 Q62,21 62,21 Q62,21 63,21 Q63,21 63,21 Q63,21 63,22 Q63,22 64,22 Q64,22 64,22 Q64,22 64,22 Q64,22 65,22 Q65,22 65,22 Q65,22 66,22 Q66,22 66,23 Q66,23 66,23 Q66,23 67,23 Q67,23 67,23 Q67,23 68,23 Q68,23 68,23 Q68,23 68,23 Q68,23 70,23 Q70,23 70,24 Q70,24 70,24 Q70,24 70,24 Q70,24 71,24 Q71,24 71,24 Q71,24 71,24 Q71,24 72,24 Q72,24 73,24 Q73,24 73,24 Q73,24 74,24 Q74,24 75,25 Q75,25 75,25 Q75,25 75,25 Q75,25 76,25 Q76,25 76,25 Q76,25 77,25 Q77,25 77,25 Q77,25 77,25 Q77,25 78,25 Q78,25 79,25 Q79,25 79,25 Q79,25 79,26 Q79,26 79,26 Q79,26 80,26 Q80,26 81,26 Q81,26 81,26 Q81,26 82,27 Q82,27 82,27 Q82,27 82,27 Q82,27 82,27 Q82,27 83,27 Q83,27 83,27 Q83,27 84,27 Q84,27 84,27 Q84,27 84,27 Q84,27 85,27 Q85,27 85,28 Q85,28 85,28 Q85,28 86,28 Q86,28 86,28 Q86,28 86,28 Q86,28 87,28 Q87,28 87,28 Q87,28 88,28 Q88,28 89,29 Q89,29 89,29 Q89,29 89,29 Q89,29 89,28 Q89,28 89,28 Q89,28 89,28 Q89,28 89,28 Q89,28 88,27 Q88,27 88,27 Q88,27 88,27 Q88,27 87,27 Q87,27 87,26 Q87,26 87,26 Q87,26 86,26 Q86,26 86,26 Q86,26 86,26 Q86,26 86,26 Q86,26 85,25 Q85,25 85,25 Q85,25 84,25 Q84,25 84,24 Q84,24 84,24 Q84,24 83,24 Q83,24 83,24 Q83,24 82,24 Q82,24 82,23 Q82,23 82,23 Q82,23 82,23 Q82,23 81,22 Q81,22 81,22 Q81,22 80,22 Q80,22 80,21 Q80,21 80,21 Q80,21 80,20 Q80,20 79,20 Q79,20 79,20 Q79,20 79,20 Q79,20 78,19 Q78,19 78,19 Q78,19 78,18 Q78,18 77,18 Q77,18 77,18 Q77,18 76,18 Q76,18 76,17 Q76,17 76,17 Q76,17 75,16 Q75,16 74,16 Q74,16 74,16 Q74,16 73,15 Q73,15 73,15 Q73,15 73,15 Q73,15 73,15 Q73,15 72,15 Q72,15 72,15 Q72,15 71,15 Q71,15 71,15 Q71,15 71,14 Q71,14 70,14 Q70,14 70,14 Q70,14 70,14 Q70,14 69,14 Q69,14 69,14 Q69,14 69,14 Q69,14 69,14 Q69,14 68,14 Q68,14 68,14 Q68,14 68,14 Q68,14 67,14 Q67,14 67,14 Q67,14 67,14 Q67,14 67,14 Q67,14 66,14 Q66,14 66,14 Q66,14 66,13 Q66,13 65,13 Q65,13 65,13 Q65,13 65,13 Q65,13 64,13 Q64,13 64,13 Q64,13 63,13 Q63,13 63,13 Q63,13 63,13 Q63,13 63,13 Q63,13 62,13 Q62,13 62,12 Q62,12 61,12 Q61,12 61,12 Q61,12 61,12 Q61,12 60,12 Q60,12 60,12 Q60,12 59,12 Q59,12 59,12 Q59,12 59,12 Q59,12 58,12 Q58,12 58,12 Q58,12 57,12 Q57,12 57,11 Q57,11 56,11 Q56,11 56,11 Q56,11 55,11 Q55,11 55,11 Q55,11 54,11 Q54,11 54,11 Q54,11 54,11 Q54,11 53,11 Q53,11 53,11 Q53,11 52,11 Q52,11 52,11 Q52,11 52,11 Q52,11 52,11 Q52,11 51,11 Q51,11 50,11 Q50,11 50,11 Q50,11 50,11 Q50,11 49,11 Q49,11 49,11 Q49,11 48,11 Q48,11 48,11 Q48,11 48,11 Q48,11 47,11 Q47,11 47,11 Q47,11 46,11 Q46,11 46,12 Q46,12 46,12 Q46,12 46,12 Q46,12 45,12 Q45,12 45,12 Q45,12 45,12 Q45,12 12,24';
+                    break;
+                case 'swordcurve':    
+                    pathData= 'M12,20 Q12,20 12,20 Q12,20 12,21 Q12,21 12,21 Q12,21 11,22 Q11,22 11,22 Q11,22 11,22 Q11,22 11,23 Q11,23 11,23 Q11,23 11,23 Q11,23 11,23 Q11,23 11,24 Q11,24 11,24 Q11,24 11,24 Q11,24 11,25 Q11,25 11,25 Q11,25 11,25 Q11,25 11,25 Q11,25 11,25 Q11,25 12,26 Q12,26 12,26 Q12,26 12,26 Q12,26 12,26 Q12,26 13,26 Q13,26 13,27 Q13,27 13,27 Q13,27 14,27 Q14,27 14,27 Q14,27 14,27 Q14,27 15,27 Q15,27 15,27 Q15,27 16,27 Q16,27 16,27 Q16,27 16,27 Q16,27 16,27 Q16,27 17,27 Q17,27 17,27 Q17,27 18,27 Q18,27 18,27 Q18,27 18,27 Q18,27 18,27 Q18,27 19,26 Q19,26 19,26 Q19,26 19,26 Q19,26 20,26 Q20,26 20,26 Q20,26 20,26 Q20,26 21,26 Q21,26 21,25 Q21,25 21,25 Q21,25 22,25 Q22,25 22,25 Q22,25 22,25 Q22,25 23,24 Q23,24 23,24 Q23,24 24,24 Q24,24 24,24 Q24,24 25,24 Q25,24 25,24 Q25,24 26,24 Q26,24 26,23 Q26,23 27,23 Q27,23 28,23 Q28,23 28,23 Q28,23 28,23 Q28,23 28,22 Q28,22 29,22 Q29,22 30,22 Q30,22 30,22 Q30,22 30,22 Q30,22 31,21 Q31,21 31,21 Q31,21 31,21 Q31,21 32,21 Q32,21 32,21 Q32,21 33,21 Q33,21 33,21 Q33,21 33,21 Q33,21 33,21 Q33,21 34,21 Q34,21 34,20 Q34,20 34,20 Q34,20 35,20 Q35,20 35,20 Q35,20 35,20 Q35,20 36,20 Q36,20 36,20 Q36,20 36,19 Q36,19 36,19 Q36,19 37,19 Q37,19 37,19 Q37,19 38,19 Q38,19 38,18 Q38,18 39,18 Q39,18 40,18 Q40,18 40,18 Q40,18 40,18 Q40,18 41,18 Q41,18 41,17 Q41,17 41,17 Q41,17 42,17 Q42,17 42,17 Q42,17 42,17 Q42,17 43,17 Q43,17 43,16 Q43,16 44,16 Q44,16 44,16 Q44,16 45,16 Q45,16 45,16 Q45,16 46,16 Q46,16 46,15 Q46,15 47,15 Q47,15 47,15 Q47,15 48,15 Q48,15 48,15 Q48,15 48,14 Q48,14 49,14 Q49,14 49,14 Q49,14 49,14 Q49,14 50,14 Q50,14 51,14 Q51,14 51,13 Q51,13 52,13 Q52,13 52,13 Q52,13 53,13 Q53,13 53,13 Q53,13 54,13 Q54,13 54,13 Q54,13 55,13 Q55,13 55,12 Q55,12 56,12 Q56,12 56,12 Q56,12 56,12 Q56,12 57,12 Q57,12 57,12 Q57,12 58,12 Q58,12 59,12 Q59,12 60,12 Q60,12 61,12 Q61,12 61,12 Q61,12 61,12 Q61,12 62,12 Q62,12 62,12 Q62,12 63,12 Q63,12 64,12 Q64,12 64,12 Q64,12 65,12 Q65,12 65,12 Q65,12 66,12 Q66,12 66,12 Q66,12 66,12 Q66,12 67,12 Q67,12 68,12 Q68,12 69,12 Q69,12 70,12 Q70,12 70,12 Q70,12 70,12 Q70,12 71,12 Q71,12 71,13 Q71,13 71,13 Q71,13 72,13 Q72,13 72,13 Q72,13 73,13 Q73,13 73,13 Q73,13 74,13 Q74,13 74,13 Q74,13 75,14 Q75,14 75,14 Q75,14 75,14 Q75,14 76,14 Q76,14 76,14 Q76,14 77,15 Q77,15 77,15 Q77,15 78,15 Q78,15 79,16 Q79,16 79,16 Q79,16 79,16 Q79,16 80,16 Q80,16 80,16 Q80,16 81,16 Q81,16 83,17 Q83,17 83,17 Q83,17 84,17 Q84,17 85,18 Q85,18 85,18 Q85,18 85,18 Q85,18 86,18 Q86,18 86,18 Q86,18 87,19 Q87,19 87,19 Q87,19 87,19 Q87,19 87,19 Q87,19 88,19 Q88,19 88,19 Q88,19 88,19 Q88,19 88,19 Q88,19 87,19 Q87,19 87,19 Q87,19 87,19 Q87,19 86,19 Q86,19 86,18 Q86,18 86,18 Q86,18 85,18 Q85,18 85,17 Q85,17 85,17 Q85,17 84,17 Q84,17 84,16 Q84,16 84,16 Q84,16 84,15 Q84,15 83,15 Q83,15 83,14 Q83,14 83,14 Q83,14 83,14 Q83,14 82,14 Q82,14 81,13 Q81,13 81,13 Q81,13 80,12 Q80,12 80,12 Q80,12 79,11 Q79,11 79,11 Q79,11 78,10 Q78,10 78,10 Q78,10 77,9 Q77,9 77,9 Q77,9 76,8 Q76,8 76,8 Q76,8 76,8 Q76,8 76,7 Q76,7 76,7 Q76,7 76,7 Q76,7 75,6 Q75,6 75,6 Q75,6 75,6 Q75,6 75,5 Q75,5 74,5 Q74,5 74,4 Q74,4 74,4 Q74,4 73,4 Q73,4 73,4 Q73,4 73,4 Q73,4 72,4 Q72,4 72,4 Q72,4 72,4 Q72,4 71,4 Q71,4 71,3 Q71,3 71,3 Q71,3 70,3 Q70,3 70,3 Q70,3 70,3 Q70,3 70,2 Q70,2 69,2 Q69,2 69,2 Q69,2 69,2 Q69,2 68,2 Q68,2 68,2 Q68,2 67,2 Q67,2 67,2 Q67,2 66,2 Q66,2 66,2 Q66,2 66,2 Q66,2 66,2 Q66,2 65,2 Q65,2 65,2 Q65,2 64,2 Q64,2 64,2 Q64,2 64,2 Q64,2 64,2 Q64,2 63,2 Q63,2 63,2 Q63,2 62,2 Q62,2 62,2 Q62,2 62,2 Q62,2 61,2 Q61,2 61,2 Q61,2 61,2 Q61,2 60,2 Q60,2 60,2 Q60,2 60,2 Q60,2 60,2 Q60,2 59,2 Q59,2 59,2 Q59,2 59,2 Q59,2 59,2 Q59,2 58,2 Q58,2 57,3 Q57,3 57,3 Q57,3 57,3 Q57,3 56,3 Q56,3 12,20';
+                    break;
+                default:
+                    pathData = 'M5,20 Q50,5 95,15 Q85,25 50,20 Q25,18 5,20 Z';
+            }
+            
+            //console.log(type);
+            //console.log(pathData);
+
+            path.setAttribute('d', pathData);
+            path.setAttribute('fill', '#3d2914');
+            path.setAttribute('stroke', '#2d1f0a');
+            path.setAttribute('stroke-width', '1');
+            
+            svg.appendChild(path);
+            return svg;
+        }
+
+        // Select eyebrow template
+        function selectEyebrow(template) {
+            selectedEyebrow = template;
+            
+            // Update UI
+            document.querySelectorAll('.eyebrow-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            // Highlight the selected item
+            if (event && event.target) {
+                const selectedItem = event.target.closest('.eyebrow-item');
+                if (selectedItem) {
+                    selectedItem.classList.add('selected');
+                }
+            } else if (template === null) {
+                // For None selection (when called programmatically), select the first item
+                const grid = document.getElementById('eyebrowGrid');
+                if (grid && grid.firstChild) {
+                    grid.firstChild.classList.add('selected');
+                }
+            }
+            
+            // Show control panel only if a template is selected (not None)
+            const controlPanel = document.getElementById('controlPanel');
+            if (template !== null && controlPanel) {
+                controlPanel.style.display = 'block';
+            } else if (controlPanel) {
+                controlPanel.style.display = 'none';
+            }
+            
+            drawCanvas();
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // File input
+            document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+            
+            // Canvas click
+            canvas.addEventListener('click', () => {
+                if (!uploadedPhoto && !isDrawingMode) {
+                    document.getElementById('fileInput').click();
+                }
+            });
+            
+            // Drawing event listeners
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', stopDrawing);
+            canvas.addEventListener('mouseout', stopDrawing);
+            
+            // Touch event listeners for mobile
+            canvas.addEventListener('touchstart', handleTouch);
+            canvas.addEventListener('touchmove', handleTouch);
+            canvas.addEventListener('touchend', stopDrawing);
+
+            // Sliders
+            setupSlider('distanceSlider', 'distanceValue', 'distance', 'px');
+            setupSymmetricalSlider('eyebrowHeightSlider', 'eyebrowHeightValue', ['leftY', 'rightY'], 'px');
+            setupSlider('eyebrowPositionSlider', 'eyebrowPositionValue', 'positionX', 'px');
+            setupSymmetricalSlider('eyebrowAngleSlider', 'eyebrowAngleValue', ['leftAngle', 'rightAngle'], '°');
+            setupSlider('scaleSlider', 'scaleValue', 'scale', '%', value => Math.round(value * 100));
+            setupSlider('thicknessSlider', 'thicknessValue', 'thickness', '', value => value.toFixed(1));
+        }
+
+        // Setup individual slider
+        function setupSlider(sliderId, valueId, property, unit, transform) {
+            const slider = document.getElementById(sliderId);
+            const valueDisplay = document.getElementById(valueId);
+            
+            slider.addEventListener('input', (e) => {
+                const value = parseFloat(e.target.value);
+                settings[property] = value;
+                
+                const displayValue = transform ? transform(value) : Math.round(value);
+                valueDisplay.textContent = displayValue + unit;
+                
+                drawCanvas();
+            });
+        }
+
+        // Setup symmetrical slider for both left and right eyebrows
+        function setupSymmetricalSlider(sliderId, valueId, properties, unit, transform) {
+            const slider = document.getElementById(sliderId);
+            const valueDisplay = document.getElementById(valueId);
+            
+            slider.addEventListener('input', (e) => {
+                const value = parseFloat(e.target.value);
+                
+                // Apply the same value to both properties (left and right)
+                properties.forEach(property => {
+                    settings[property] = value;
+                });
+                
+                const displayValue = transform ? transform(value) : Math.round(value);
+                valueDisplay.textContent = displayValue + unit;
+                
+                drawCanvas();
+            });
+        }
+
+        // Handle file upload
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        uploadedPhoto = img;
+                        document.getElementById('clearBtn').style.display = 'inline-block';
+                        
+                        // Show detection button if face detection is ready
+                        if (isDetectionReady) {
+                            document.getElementById('detectBtn').style.display = 'block';
+                            updateDetectionStatus('Ready to detect face!');
+                        }
+                        
+                        // Show drawing button
+                        document.getElementById('drawBtn').style.display = 'block';
+                        
+                        // Update photo bounds for drawing constraints
+                        updatePhotoBounds();
+                        
+                        drawCanvas();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Clear photo
+        function clearPhoto() {
+            uploadedPhoto = null;
+            detectedFace = null;
+            window.showLandmarks = false;
+            document.getElementById('clearBtn').style.display = 'none';
+            document.getElementById('detectBtn').style.display = 'none';
+            document.getElementById('landmarksBtn').style.display = 'none';
+            document.getElementById('drawBtn').style.display = 'none';
+            document.getElementById('clearDrawBtn').style.display = 'none';
+            document.getElementById('undoBtn').style.display = 'none';
+            document.getElementById('saveTemplateBtn').style.display = 'none';
+            document.getElementById('clearAllTemplatesBtn').style.display = 'none'; // Hide the new button
+            updateDetectionStatus('');
+            
+            // Clear drawing state
+            isDrawingMode = false;
+            customEyebrowPaths = [];
+            currentDrawPath = [];
+            drawingHistory = []; // Clear drawing history
+            document.getElementById('drawingStatus').textContent = '';
+            drawCanvas();
+        }
+
+        // Draw canvas
+        function drawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (uploadedPhoto) {
+                // Draw uploaded photo
+                const { width, height } = calculateImageSize(uploadedPhoto, canvas.width, canvas.height);
+                const x = (canvas.width - width) / 2;
+                const y = (canvas.height - height) / 2;
+                ctx.drawImage(uploadedPhoto, x, y, width, height);
+                
+                // Draw custom eyebrows if any exist (always draw custom drawings)
+                if (customEyebrowPaths.length > 0) {
+                    drawCustomEyebrows();
+                }
+                
+                // Draw eyebrows if selected and not None
+                if (selectedEyebrow !== null) {
+                    drawEyebrows();
+                }
+                
+                // Draw current path if drawing
+                if (isDrawing && currentDrawPath.length > 0) {
+                    drawCurrentPath();
+                }
+                
+                // Draw detection landmarks if available (for debugging/visualization)
+                if (detectedFace && window.showLandmarks) {
+                    drawFaceLandmarks();
+                }
+                
+                // Draw photo boundary indicator when in drawing mode
+                if (isDrawingMode) {
+                    drawPhotoBoundaryIndicator();
+                }
+            } else {
+                // Draw placeholder
+                ctx.fillStyle = '#f0f0f0';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#888';
+                ctx.font = '18px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('Click to upload your photo', canvas.width / 2, canvas.height / 2);
+            }
+        }
+
+        // Toggle landmarks visibility
+        function toggleLandmarks() {
+            window.showLandmarks = !window.showLandmarks;
+            const btn = document.getElementById('landmarksBtn');
+            if (btn) {
+                btn.textContent = window.showLandmarks ? 'Hide Landmarks' : 'Show Landmarks';
+            }
+            drawCanvas();
+        }
+
+        // Draw face landmarks for debugging (optional)
+        function drawFaceLandmarks() {
+            if (!detectedFace) return;
+            
+            const { width, height } = calculateImageSize(uploadedPhoto, canvas.width, canvas.height);
+            const offsetX = (canvas.width - width) / 2;
+            const offsetY = (canvas.height - height) / 2;
+            
+            // Scale factors
+            const scaleX = width / width; // 1:1 for BlazeFace
+            const scaleY = height / height;
+            
+            // Draw face bounding box
+            ctx.strokeStyle = 'rgba(255, 0, 0, 0.7)';
+            ctx.lineWidth = 2;
+            
+            if (detectedFace.topLeft && detectedFace.bottomRight) {
+                const [x1, y1] = detectedFace.topLeft;
+                const [x2, y2] = detectedFace.bottomRight;
+                
+                const scaledX1 = x1 * scaleX + offsetX;
+                const scaledY1 = y1 * scaleY + offsetY;
+                const scaledX2 = x2 * scaleX + offsetX;
+                const scaledY2 = y2 * scaleY + offsetY;
+                
+                ctx.strokeRect(scaledX1, scaledY1, scaledX2 - scaledX1, scaledY2 - scaledY1);
+            }
+            
+            // Draw estimated eyebrow positions
+            const eyebrowPos = calculateEyebrowPositionsFromFace(detectedFace, width, height);
+            if (eyebrowPos) {
+                ctx.fillStyle = 'rgba(0, 255, 0, 0.8)';
+                
+                // Draw left eyebrow center
+                const leftX = eyebrowPos.left.x * scaleX + offsetX;
+                const leftY = eyebrowPos.left.y * scaleY + offsetY;
+                ctx.beginPath();
+                ctx.arc(leftX, leftY, 5, 0, 2 * Math.PI);
+                ctx.fill();
+                
+                // Draw right eyebrow center
+                const rightX = eyebrowPos.right.x * scaleX + offsetX;
+                const rightY = eyebrowPos.right.y * scaleY + offsetY;
+                ctx.beginPath();
+                ctx.arc(rightX, rightY, 5, 0, 2 * Math.PI);
+                ctx.fill();
+            }
+        }
+
+        // Draw photo boundary indicator
+        function drawPhotoBoundaryIndicator() {
+            if (photoBounds.width === 0 || photoBounds.height === 0) return;
+            
+            ctx.strokeStyle = 'rgba(102, 126, 234, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            
+            ctx.beginPath();
+            ctx.rect(photoBounds.x, photoBounds.y, photoBounds.width, photoBounds.height);
+            ctx.stroke();
+            
+            // Reset line dash
+            ctx.setLineDash([]);
+        }
+
+        // Calculate image size maintaining aspect ratio
+        function calculateImageSize(img, maxWidth, maxHeight) {
+            let { width, height } = img;
+            
+            if (width > maxWidth) {
+                height = (height * maxWidth) / width;
+                width = maxWidth;
+            }
+            if (height > maxHeight) {
+                width = (width * maxHeight) / height;
+                height = maxHeight;
+            }
+            
+            return { width, height };
+        }
+
+        // Draw eyebrows
+        function drawEyebrows() {
+            // Only draw if a template is selected (not None)
+            if (selectedEyebrow === null) return;
+            
+            if (selectedEyebrow.type === 'custom') {
+                // Draw custom eyebrows
+                drawCustomSelectedEyebrows();
+            } else {
+                // Draw standard template eyebrows
+                const centerX = canvas.width / 2;
+                const leftEyebrowX = centerX - settings.distance / 2 + settings.positionX;
+                const rightEyebrowX = centerX + settings.distance / 2 + settings.positionX;
+
+                // Create eyebrow shape
+                const eyebrowPath = getEyebrowPath(selectedEyebrow.type);
+
+                // Draw left eyebrow
+                ctx.save();
+                ctx.translate(leftEyebrowX, settings.leftY);
+                ctx.rotate((settings.leftAngle * Math.PI) / 180);
+                ctx.scale(settings.scale, settings.scale);
+                drawEyebrowShape(eyebrowPath);
+                ctx.restore();
+
+                // Draw right eyebrow (with same angle direction as left for bird wing effect)
+                ctx.save();
+                ctx.translate(rightEyebrowX, settings.rightY);
+                ctx.rotate((-settings.rightAngle * Math.PI) / 180); // Negative angle for mirrored wing effect
+                ctx.scale(-settings.scale, settings.scale); // Flip horizontally for right eyebrow
+                drawEyebrowShape(eyebrowPath);
+                ctx.restore();
+            }
+        }
+        
+        // Draw custom selected eyebrows with transformations
+        function drawCustomSelectedEyebrows() {
+            if (!selectedEyebrow) {
+                console.log('No selected eyebrow template');
+                return;
+            }
+            
+            if (!selectedEyebrow.points) {
+                console.log('Selected custom template missing points data:', selectedEyebrow);
+                return;
+            }
+            
+            if (!Array.isArray(selectedEyebrow.points) || selectedEyebrow.points.length === 0) {
+                console.log('Selected custom template has invalid points data:', selectedEyebrow);
+                return;
+            }
+            
+            //console.log('Drawing custom eyebrow with points:', selectedEyebrow.points);
+            
+            const centerX = canvas.width / 2;
+            const leftEyebrowX = centerX - settings.distance / 2 + settings.positionX;
+            const rightEyebrowX = centerX + settings.distance / 2 + settings.positionX;
+            
+            // Draw as a filled shape like built-in templates
+            ctx.fillStyle = '#3d2914';
+            ctx.strokeStyle = '#2d1f0a';
+            ctx.lineWidth = settings.thickness;
+            ctx.lineJoin = 'round';
+            
+            // Draw right eyebrow (original orientation)
+            ctx.save();
+            ctx.translate(rightEyebrowX, settings.rightY);
+            ctx.rotate((-settings.rightAngle * Math.PI) / 180); // Negative angle for mirrored wing effect
+            ctx.scale(settings.scale, settings.scale);
+            
+            ctx.beginPath();
+            // Draw the custom shape using the template points
+            if (selectedEyebrow.points.length > 0) {
+                ctx.moveTo(selectedEyebrow.points[0][0], selectedEyebrow.points[0][1]);
+                
+                for (let i = 1; i < selectedEyebrow.points.length; i++) {
+                    ctx.lineTo(selectedEyebrow.points[i][0], selectedEyebrow.points[i][1]);
+                }
+                
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+            
+            // Draw left eyebrow (mirrored)
+            ctx.save();
+            ctx.translate(leftEyebrowX, settings.leftY);
+            ctx.rotate((settings.leftAngle * Math.PI) / 180); // Same angle direction as left for bird wing effect
+            ctx.scale(-settings.scale, settings.scale); // Mirror horizontally
+            
+            ctx.beginPath();
+            // Draw the custom shape using the template points
+            if (selectedEyebrow.points.length > 0) {
+                ctx.moveTo(selectedEyebrow.points[0][0], selectedEyebrow.points[0][1]);
+                
+                for (let i = 1; i < selectedEyebrow.points.length; i++) {
+                    ctx.lineTo(selectedEyebrow.points[i][0], selectedEyebrow.points[i][1]);
+                }
+                
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Get eyebrow path
+        function getEyebrowPath(type) {
+            const paths = {
+                'natural': [[12,19],[12,19],[12,19],[11,19],[11,19],[11,20],[11,20],[11,20],[11,21],[11,21],[11,21],[11,22],[11,22],[11,23],[11,23],[11,24],[11,24],[12,25],[12,25],[12,25],[13,25],[13,25],[13,25],[14,25],[14,25],[14,25],[14,25],[15,25],[15,25],[16,25],[16,25],[17,25],[17,25],[17,25],[18,24],[18,24],[19,24],[20,24],[20,24],[21,24],[22,23],[22,23],[23,23],[23,23],[24,23],[24,23],[24,22],[25,22],[26,22],[27,22],[27,22],[27,22],[27,22],[28,22],[28,22],[28,22],[29,21],[30,21],[30,21],[31,21],[31,21],[32,21],[32,21],[33,21],[33,21],[33,20],[34,20],[34,20],[35,20],[35,20],[35,20],[36,20],[36,20],[36,19],[37,19],[37,19],[38,19],[38,19],[39,19],[39,19],[40,19],[40,19],[41,19],[42,18],[42,18],[43,18],[44,18],[44,18],[44,18],[45,17],[45,17],[46,17],[46,17],[46,17],[46,17],[47,17],[48,17],[48,16],[49,16],[49,16],[50,16],[50,16],[50,16],[51,16],[52,16],[52,16],[53,15],[53,15],[54,15],[55,15],[55,15],[56,15],[56,15],[56,15],[57,15],[57,15],[58,14],[58,14],[59,14],[59,14],[59,14],[60,14],[60,14],[61,14],[61,14],[62,14],[62,14],[62,14],[63,14],[63,14],[64,14],[64,14],[64,14],[65,14],[66,14],[66,14],[67,14],[67,14],[67,14],[68,14],[68,14],[68,14],[69,14],[69,14],[70,14],[70,14],[71,14],[72,14],[72,14],[73,14],[73,14],[74,14],[74,14],[74,14],[75,14],[76,15],[76,15],[77,15],[77,15],[78,15],[79,15],[79,15],[79,16],[80,16],[80,16],[81,16],[81,17],[82,17],[83,17],[83,17],[83,17],[84,17],[84,18],[84,18],[84,18],[85,18],[86,18],[86,18],[86,18],[87,18],[88,19],[88,19],[89,19],[89,20],[89,20],[89,20],[88,19],[88,19],[87,19],[87,18],[87,18],[87,18],[86,18],[86,17],[85,17],[85,16],[84,15],[84,15],[84,14],[83,14],[83,14],[83,13],[82,13],[82,13],[82,12],[82,12],[81,12],[81,12],[80,12],[80,11],[80,11],[79,11],[79,10],[78,10],[77,10],[77,10],[77,10],[76,9],[76,9],[75,9],[75,8],[74,8],[74,8],[74,8],[73,7],[73,7],[73,7],[73,7],[72,7],[72,7],[72,6],[71,6],[71,6],[71,6],[70,6],[70,6],[69,5],[69,5],[68,5],[68,5],[68,5],[67,5],[67,5],[66,4],[66,4],[66,4],[65,4],[65,4],[64,4],[64,4],[63,4],[63,4],[63,3],[62,3],[62,3],[61,3],[61,3],[61,3],[61,3],[60,3],[59,3],[59,4],[59,4],[58,4],[58,4],[57,4],[57,4],[57,4],[57,5],[56,5],[56,5],[56,5],[55,5],[55,5],[54,5],[54,6],[54,6],[54,6],[53,6],[53,6],[52,6],[52,7],[52,7],[51,7],[51,7],[50,7],[50,7],[50,7],[50,7],[49,8],[12,19]],
+                'straight': [[10,15],[10,15],[10,15],[10,14],[10,13],[10,13],[10,13],[10,13],[10,12],[10,12],[11,12],[11,12],[11,11],[11,11],[12,11],[12,11],[12,11],[13,11],[13,11],[13,11],[14,11],[14,11],[14,11],[15,11],[16,11],[16,11],[17,11],[18,11],[18,11],[19,11],[20,11],[20,11],[21,11],[21,11],[21,11],[22,11],[23,11],[23,11],[24,11],[25,11],[25,11],[26,11],[27,11],[27,11],[27,11],[28,11],[28,11],[28,11],[29,11],[30,11],[30,11],[30,11],[31,11],[31,11],[31,11],[32,11],[33,11],[33,11],[34,11],[35,11],[35,11],[36,11],[37,11],[37,11],[38,11],[39,12],[39,12],[39,12],[40,12],[40,12],[41,12],[42,12],[43,12],[43,12],[44,12],[45,12],[45,12],[46,12],[47,12],[47,12],[47,12],[48,12],[49,12],[49,12],[50,12],[51,12],[51,12],[52,12],[52,12],[53,12],[54,12],[54,12],[55,12],[55,12],[56,12],[56,12],[57,12],[57,12],[58,12],[59,12],[59,12],[60,12],[60,12],[61,12],[61,12],[62,12],[62,12],[62,12],[63,12],[64,12],[64,12],[65,12],[65,12],[66,12],[67,12],[67,12],[67,12],[68,12],[68,12],[68,12],[69,12],[69,12],[70,12],[70,12],[70,12],[70,12],[71,12],[72,12],[72,12],[72,12],[73,12],[74,12],[74,12],[74,12],[75,12],[76,12],[76,12],[77,12],[77,12],[78,12],[78,12],[78,13],[79,13],[79,13],[80,13],[81,13],[81,14],[81,14],[82,14],[82,14],[83,14],[83,14],[84,14],[85,15],[86,15],[86,15],[87,15],[87,16],[88,16],[88,17],[89,17],[89,18],[89,18],[89,19],[89,19],[89,19],[89,20],[89,20],[89,20],[88,20],[88,21],[87,21],[87,21],[10,15]],
+                'high-arch': [[11,21],[12,21],[11,21],[11,22],[11,22],[11,23],[11,23],[11,23],[10,24],[10,24],[10,24],[10,25],[10,25],[10,26],[10,26],[10,26],[11,27],[11,27],[11,27],[12,27],[12,27],[12,27],[13,28],[13,28],[13,28],[14,28],[14,28],[14,28],[14,28],[15,28],[15,28],[16,28],[16,28],[16,27],[16,27],[17,27],[17,27],[17,27],[17,27],[18,27],[18,27],[18,27],[19,27],[19,26],[20,26],[20,26],[20,26],[21,26],[21,25],[22,25],[22,25],[23,25],[23,25],[24,25],[24,25],[24,25],[25,24],[25,24],[25,24],[26,24],[26,24],[27,24],[27,24],[28,24],[28,23],[28,23],[28,23],[29,23],[29,23],[29,23],[30,23],[30,23],[30,23],[31,22],[31,22],[31,22],[32,22],[32,22],[33,22],[34,22],[34,22],[34,22],[35,21],[35,21],[35,21],[36,21],[36,21],[37,21],[37,21],[37,21],[37,21],[38,21],[38,20],[38,20],[39,20],[39,20],[39,20],[40,20],[40,20],[41,20],[41,20],[41,20],[42,19],[42,19],[43,19],[44,19],[44,18],[44,18],[45,18],[45,18],[46,18],[46,18],[46,18],[47,18],[48,18],[48,17],[48,17],[49,17],[49,17],[49,17],[50,17],[51,17],[51,17],[51,17],[52,17],[52,17],[52,17],[52,17],[53,17],[53,17],[55,17],[55,17],[55,17],[56,17],[56,17],[56,17],[57,17],[57,17],[59,17],[59,17],[59,18],[60,18],[60,18],[60,18],[61,18],[61,18],[61,18],[62,18],[62,18],[63,18],[64,19],[64,19],[64,19],[64,19],[65,19],[66,20],[66,20],[66,20],[67,20],[68,20],[68,21],[68,21],[69,21],[69,21],[70,22],[71,22],[71,22],[72,22],[73,23],[74,23],[74,23],[74,23],[74,23],[75,23],[76,23],[76,23],[77,24],[77,24],[78,24],[78,24],[79,24],[79,25],[79,25],[80,25],[81,26],[81,26],[82,26],[82,26],[83,26],[83,26],[84,26],[84,27],[84,27],[85,27],[86,27],[86,27],[87,28],[88,28],[88,28],[88,28],[89,28],[89,29],[89,28],[88,28],[88,28],[88,28],[88,28],[87,28],[87,28],[87,27],[86,27],[86,27],[85,26],[85,26],[85,26],[84,25],[84,25],[83,24],[83,24],[83,24],[82,24],[82,24],[82,24],[82,23],[81,23],[81,23],[80,22],[80,22],[80,22],[79,21],[79,21],[78,21],[78,21],[78,20],[77,20],[77,20],[77,20],[76,19],[76,19],[76,19],[75,19],[75,19],[75,18],[74,18],[74,18],[74,18],[74,18],[73,18],[73,18],[73,17],[72,17],[72,17],[71,17],[71,17],[71,16],[71,16],[70,16],[70,16],[70,16],[69,16],[69,15],[68,15],[68,14],[67,14],[67,14],[67,14],[67,14],[66,14],[66,14],[65,13],[65,13],[65,13],[65,13],[64,13],[64,13],[64,12],[63,12],[63,12],[63,12],[62,12],[62,12],[62,11],[61,11],[61,10],[61,10],[60,10],[60,10],[59,10],[59,10],[58,9],[58,9],[57,9],[57,9],[56,9],[56,9],[56,9],[56,9],[56,9],[55,9],[55,9],[54,9],[54,8],[54,8],[53,8],[53,8],[53,8],[52,8],[52,8],[52,8],[51,8],[51,8],[51,8],[50,8],[50,8],[50,8],[50,8],[49,8],[49,8],[48,8],[48,9],[48,9],[48,9],[47,9],[47,9],[47,9],[46,9],[46,9],[46,9],[45,10],[45,10],[11,21]],
+                'soft': [[15,13],[15,13],[15,13],[15,13],[14,14],[14,14],[14,14],[14,14],[13,15],[13,15],[13,16],[13,16],[13,16],[13,16],[13,17],[13,17],[13,18],[13,18],[13,18],[13,18],[13,19],[13,19],[13,19],[13,20],[13,20],[13,20],[13,21],[13,21],[13,21],[14,21],[14,21],[14,21],[14,21],[15,21],[15,21],[16,21],[16,21],[17,21],[17,21],[17,21],[18,21],[18,21],[19,21],[19,21],[19,21],[20,21],[20,21],[20,21],[21,21],[21,21],[21,21],[22,21],[22,21],[22,21],[23,21],[23,21],[23,21],[24,21],[24,20],[25,20],[25,20],[25,20],[26,20],[26,20],[27,20],[27,19],[27,19],[27,19],[28,19],[28,19],[29,19],[29,19],[30,19],[30,19],[31,19],[31,19],[31,19],[32,18],[32,18],[33,18],[33,18],[33,18],[34,18],[34,18],[34,18],[35,18],[35,18],[35,18],[36,18],[37,18],[37,18],[38,17],[39,17],[39,17],[39,17],[40,17],[41,17],[41,17],[42,17],[42,17],[42,17],[43,17],[44,17],[44,17],[44,17],[45,17],[46,17],[46,17],[46,17],[47,17],[47,17],[48,17],[48,17],[48,17],[49,17],[50,17],[50,17],[51,17],[51,17],[52,17],[53,17],[53,17],[53,17],[54,17],[54,17],[54,17],[55,17],[55,17],[56,17],[57,17],[57,17],[57,17],[58,17],[59,17],[60,17],[61,17],[61,17],[61,17],[62,17],[62,17],[63,17],[63,17],[63,17],[64,17],[64,17],[65,17],[65,17],[65,17],[66,17],[67,17],[67,17],[67,17],[68,17],[68,17],[68,17],[69,17],[69,17],[70,17],[71,17],[71,17],[71,17],[71,17],[72,18],[72,18],[73,18],[74,18],[74,18],[75,18],[75,19],[76,19],[76,19],[77,19],[77,19],[78,19],[78,19],[78,19],[79,20],[80,20],[80,20],[81,20],[81,20],[82,21],[83,21],[83,21],[84,21],[84,21],[84,21],[85,21],[85,21],[86,22],[86,22],[87,22],[87,22],[87,22],[88,23],[88,23],[88,22],[87,22],[87,22],[86,21],[86,21],[86,21],[85,21],[85,20],[85,20],[85,20],[84,20],[84,19],[83,19],[83,18],[82,17],[82,17],[82,16],[81,16],[81,16],[80,16],[80,16],[79,16],[79,16],[78,15],[78,15],[78,15],[77,15],[76,14],[76,14],[75,14],[75,14],[75,13],[74,13],[74,13],[73,13],[73,13],[73,13],[73,13],[72,13],[72,13],[72,13],[71,13],[71,13],[70,13],[70,13],[70,13],[69,13],[69,12],[68,12],[68,12],[68,12],[67,12],[67,12],[66,12],[66,12],[65,11],[65,11],[65,11],[64,11],[64,11],[64,11],[63,11],[63,11],[62,11],[62,11],[62,11],[61,11],[61,11],[60,11],[60,11],[60,11],[59,11],[59,11],[59,11],[58,11],[57,11],[57,11],[57,11],[56,10],[56,10],[55,10],[54,10],[54,10],[54,10],[53,10],[53,10],[53,10],[52,10],[52,10],[52,10],[51,10],[51,10],[50,10],[50,10],[49,10],[49,10],[49,10],[49,10],[48,9],[47,9],[47,9],[46,9],[46,9],[46,9],[46,9],[45,9],[44,9],[44,9],[44,9],[43,9],[43,9],[42,9],[42,9],[42,9],[42,9],[41,9],[41,9],[40,9],[40,9],[40,9],[39,9],[39,9],[38,9],[38,9],[38,9],[37,9],[37,9],[37,9],[36,9],[36,9],[36,9],[35,9],[35,9],[34,9],[34,9],[34,9],[34,9],[33,9],[33,9],[32,9],[32,9],[31,9],[31,9],[30,9],[30,9],[30,9],[29,9],[29,9],[29,9],[28,9],[28,9],[28,9],[26,10],[26,10],[25,10],[25,10],[25,10],[24,10],[24,10],[24,10],[23,10],[23,10],[22,10],[22,10],[21,10],[21,10],[20,11],[20,11],[20,11],[19,11],[19,11],[19,11],[18,11],[18,11],[18,12],[17,12],[17,12],[17,12],[16,12],[16,12],[15,12],[15,12],[14,13],[14,13],[15,13]],
+                'angular': [[16,9],[15,9],[15,9],[14,9],[14,9],[13,9],[13,9],[13,9],[12,9],[12,9],[12,9],[11,9],[11,9],[11,10],[11,10],[11,10],[10,11],[10,11],[10,11],[10,11],[10,12],[10,12],[10,12],[10,13],[10,13],[10,14],[10,14],[11,15],[11,15],[12,15],[12,16],[12,16],[13,16],[13,16],[14,16],[14,16],[14,16],[15,16],[15,16],[16,16],[16,16],[16,16],[16,16],[17,16],[17,16],[18,16],[18,16],[18,16],[18,16],[19,16],[19,16],[19,16],[20,16],[20,16],[20,16],[21,16],[21,16],[22,16],[22,16],[23,16],[23,16],[24,16],[24,16],[25,17],[25,17],[26,17],[26,17],[27,17],[27,17],[27,17],[27,17],[28,17],[28,17],[28,17],[29,17],[29,17],[29,17],[30,17],[32,17],[32,17],[32,17],[33,17],[33,17],[33,17],[34,17],[34,17],[34,17],[35,17],[35,17],[35,17],[36,17],[36,17],[36,17],[36,17],[37,17],[38,17],[38,17],[38,17],[39,17],[39,17],[40,17],[40,17],[41,17],[41,17],[42,17],[42,18],[43,18],[43,18],[44,18],[44,18],[44,18],[45,18],[45,18],[46,18],[46,18],[46,18],[47,18],[47,18],[47,18],[48,18],[48,18],[48,18],[49,18],[51,18],[51,18],[52,18],[53,18],[53,18],[54,18],[54,18],[55,18],[56,18],[56,18],[57,19],[57,19],[59,19],[59,19],[60,19],[60,19],[61,19],[61,19],[61,19],[62,19],[62,19],[63,20],[63,20],[63,20],[64,20],[64,20],[65,20],[65,20],[66,20],[67,20],[68,21],[68,21],[68,21],[69,21],[70,21],[71,22],[72,22],[72,22],[72,22],[73,23],[73,23],[74,23],[74,23],[74,23],[75,23],[77,24],[77,24],[77,24],[78,24],[79,25],[79,25],[80,25],[80,25],[81,26],[81,26],[81,26],[82,26],[82,26],[83,27],[83,27],[84,27],[84,27],[84,27],[85,28],[84,27],[84,27],[84,26],[84,26],[83,26],[83,25],[82,25],[82,25],[82,24],[82,24],[81,23],[81,23],[81,23],[80,22],[80,22],[80,22],[79,21],[79,21],[78,20],[78,20],[78,20],[77,20],[77,19],[76,19],[76,19],[76,18],[75,18],[75,18],[74,18],[73,17],[73,17],[72,17],[72,16],[71,16],[71,16],[70,15],[70,15],[70,15],[69,15],[68,14],[68,14],[68,14],[68,14],[67,13],[66,13],[66,13],[65,13],[65,12],[65,12],[64,12],[64,12],[63,11],[62,11],[62,11],[62,11],[61,10],[61,10],[60,10],[60,10],[60,10],[60,10],[59,10],[59,10],[16,9]],
+                'feathered': [[14,10],[14,10],[14,10],[12,10],[12,10],[11,11],[11,11],[11,11],[11,12],[11,12],[11,12],[11,13],[11,13],[11,14],[11,14],[11,14],[11,15],[11,16],[11,17],[12,17],[12,17],[12,18],[12,18],[13,18],[13,18],[14,18],[14,18],[14,18],[15,18],[16,19],[16,19],[17,19],[17,19],[17,19],[18,19],[19,19],[19,19],[20,19],[20,19],[21,19],[21,19],[21,19],[22,19],[23,19],[23,19],[24,19],[24,19],[25,19],[25,19],[26,19],[27,19],[27,19],[28,19],[28,19],[29,19],[29,19],[30,19],[30,19],[31,19],[31,19],[32,19],[33,19],[34,19],[35,19],[36,19],[37,19],[37,19],[38,19],[38,19],[39,19],[40,19],[41,19],[42,19],[43,19],[45,19],[46,19],[47,19],[48,19],[48,19],[49,19],[49,19],[50,19],[50,19],[51,19],[52,19],[53,20],[54,20],[55,20],[56,20],[56,20],[56,20],[57,20],[57,20],[58,20],[59,21],[60,21],[60,21],[61,21],[61,21],[62,21],[62,21],[63,21],[64,22],[64,22],[65,22],[66,23],[66,23],[66,23],[67,23],[68,24],[68,24],[69,24],[69,24],[70,25],[71,25],[71,25],[71,25],[72,25],[72,26],[73,26],[73,26],[74,26],[75,27],[75,27],[76,27],[76,27],[77,27],[77,27],[77,28],[78,28],[77,27],[77,27],[77,27],[76,26],[76,26],[76,25],[75,25],[75,25],[75,24],[75,24],[74,23],[74,23],[74,23],[73,22],[73,22],[73,21],[72,21],[72,21],[72,20],[71,20],[71,19],[71,19],[70,18],[70,18],[69,18],[69,17],[69,17],[69,16],[68,15],[68,15],[67,15],[67,14],[66,14],[66,14],[66,13],[65,13],[65,13],[65,13],[64,12],[64,12],[63,12],[63,12],[62,11],[62,11],[62,11],[61,11],[61,11],[60,11],[60,11],[60,11],[59,11],[59,11],[14,10]],
+                'newstyle' : [[15,14],[15,14],[14,15],[14,15],[14,15],[14,16],[14,16],[14,16],[14,17],[14,17],[14,17],[14,18],[14,18],[14,19],[14,19],[14,19],[14,19],[15,19],[15,20],[16,20],[16,20],[17,20],[17,20],[18,20],[18,20],[19,20],[19,20],[19,20],[20,20],[20,20],[21,20],[21,20],[21,20],[22,20],[22,20],[23,20],[23,20],[23,20],[24,20],[25,20],[25,20],[26,20],[26,20],[26,20],[27,20],[28,19],[29,19],[30,19],[31,19],[31,19],[32,19],[32,18],[32,18],[33,18],[33,18],[34,18],[34,18],[35,18],[35,18],[36,17],[36,17],[37,17],[37,17],[38,17],[38,17],[39,17],[39,17],[40,17],[40,17],[41,17],[42,17],[42,16],[43,16],[43,16],[44,16],[45,16],[45,16],[46,16],[46,16],[47,16],[47,16],[48,16],[48,16],[49,16],[49,16],[49,16],[50,16],[50,16],[51,16],[51,16],[52,16],[52,16],[53,16],[53,16],[54,16],[54,16],[55,16],[55,16],[55,16],[56,16],[56,16],[56,16],[57,16],[57,16],[57,16],[58,16],[58,16],[59,16],[59,16],[59,16],[60,16],[60,16],[61,16],[61,16],[62,15],[62,15],[63,15],[64,15],[64,15],[65,15],[65,15],[65,15],[66,15],[66,15],[67,15],[67,15],[68,15],[68,15],[69,15],[69,15],[69,15],[69,15],[70,15],[71,15],[71,15],[72,15],[72,15],[73,15],[73,15],[74,15],[74,15],[75,15],[75,15],[76,15],[76,15],[76,16],[77,16],[77,16],[78,16],[78,16],[79,16],[79,16],[80,16],[80,16],[80,17],[81,17],[81,17],[81,17],[82,17],[83,17],[83,17],[84,18],[84,18],[85,18],[84,17],[83,17],[83,17],[83,16],[82,16],[82,16],[82,15],[81,15],[81,15],[81,14],[80,14],[80,13],[79,13],[79,13],[79,12],[78,12],[78,12],[77,12],[77,12],[76,11],[76,11],[76,11],[76,11],[75,10],[75,10],[74,10],[73,9],[73,9],[73,9],[73,9],[72,9],[72,9],[71,9],[71,9],[71,9],[70,9],[70,9],[70,9],[70,9],[69,8],[69,8],[68,8],[68,8],[68,8],[68,8],[67,8],[67,8],[66,8],[66,8],[66,8],[65,7],[15,14]],
+                'custome1' : [[13,20],[12,20],[12,20],[12,20],[12,21],[11,21],[11,21],[11,22],[11,22],[10,23],[10,23],[10,24],[10,24],[10,24],[10,24],[10,25],[10,26],[10,26],[10,26],[10,26],[11,26],[11,26],[11,26],[12,27],[12,27],[12,27],[13,27],[13,27],[14,27],[14,27],[14,27],[14,27],[15,27],[15,27],[16,27],[16,27],[17,26],[17,26],[17,26],[18,26],[18,26],[19,26],[19,26],[19,26],[20,26],[20,26],[21,26],[21,25],[22,25],[23,25],[23,25],[23,25],[24,25],[24,25],[25,25],[25,25],[26,25],[26,25],[26,25],[27,25],[27,25],[27,25],[28,25],[28,25],[30,24],[30,24],[30,24],[31,24],[31,24],[32,24],[32,24],[32,24],[33,24],[34,24],[34,24],[34,23],[34,23],[35,23],[35,23],[36,23],[36,23],[36,23],[37,23],[37,23],[38,23],[38,23],[39,22],[39,22],[39,22],[40,22],[40,22],[41,22],[41,22],[42,22],[42,22],[42,22],[43,22],[43,21],[44,21],[44,21],[44,21],[45,21],[45,21],[46,21],[46,21],[47,21],[47,21],[47,21],[47,21],[48,21],[48,20],[48,20],[49,20],[49,20],[50,20],[50,20],[50,20],[51,20],[51,20],[52,20],[52,20],[53,19],[53,19],[54,19],[54,19],[54,19],[55,19],[55,19],[56,19],[56,19],[57,19],[57,19],[57,19],[57,19],[58,19],[58,18],[59,18],[60,18],[60,18],[61,18],[61,18],[61,18],[62,18],[62,17],[63,17],[63,17],[63,17],[64,17],[64,17],[64,17],[65,17],[65,17],[66,17],[66,17],[66,17],[67,17],[67,17],[67,17],[68,17],[68,17],[68,17],[69,17],[69,16],[69,16],[69,16],[70,16],[70,16],[71,16],[71,16],[72,16],[72,16],[73,16],[73,16],[74,16],[74,16],[74,16],[75,16],[75,16],[75,16],[76,16],[76,16],[76,16],[77,16],[77,16],[77,16],[78,16],[78,16],[79,16],[79,16],[79,16],[80,16],[80,16],[81,16],[81,16],[81,16],[82,16],[82,16],[83,16],[83,16],[83,16],[83,16],[84,16],[84,16],[85,16],[85,16],[85,16],[86,16],[86,16],[86,16],[87,16],[87,16],[87,16],[87,16],[88,16],[88,16],[88,16],[89,16],[89,16],[89,16],[90,16],[90,16],[90,16],[89,16],[89,16],[88,16],[88,16],[88,16],[88,16],[87,16],[87,15],[86,15],[86,15],[85,15],[85,15],[85,15],[84,14],[84,14],[84,14],[83,14],[83,14],[82,14],[82,14],[82,14],[81,14],[81,14],[81,14],[80,14],[80,13],[80,13],[79,13],[79,13],[79,13],[78,13],[78,13],[78,12],[78,12],[77,12],[76,12],[76,12],[76,12],[76,12],[75,12],[75,12],[74,12],[74,12],[74,11],[74,11],[73,11],[73,11],[72,11],[72,11],[72,11],[72,11],[71,11],[70,11],[69,11],[69,11],[69,11],[68,11],[68,11],[68,10],[68,10],[67,10],[67,10],[66,10],[66,9],[66,9],[66,9],[65,9],[65,9],[64,9],[64,9],[64,9],[64,8],[63,8],[63,8],[63,8],[62,8],[62,8],[62,8],[62,8],[61,8],[61,8],[61,8],[60,7],[60,7],[60,7],[60,7],[59,7],[59,7],[58,7],[58,7],[58,7],[57,7],[57,7],[56,7],[56,7],[56,7],[55,7],[55,7],[54,7],[54,7],[54,8],[53,8],[53,8],[53,8],[52,9],[52,9],[52,9],[52,9],[51,9],[51,9],[51,9],[50,9],[50,10],[50,10],[50,10],[49,10],[49,10],[49,10],[48,10],[48,11],[48,11],[47,11],[47,11],[47,11],[46,11],[46,12],[46,12],[45,12],[45,12],[44,12],[44,12],[43,13],[43,13],[43,13],[42,13],[42,13],[42,13],[41,13],[13,20]],
+                'softturn' : [[13,21],[12,22],[12,22],[12,22],[12,23],[12,23],[12,24],[12,24],[12,25],[12,25],[12,26],[12,26],[12,26],[12,26],[12,27],[12,27],[13,27],[13,27],[13,27],[14,27],[14,28],[14,28],[14,27],[15,27],[15,27],[16,27],[16,27],[17,27],[17,27],[18,27],[18,26],[18,26],[19,26],[19,26],[20,26],[20,26],[20,26],[20,26],[21,26],[21,26],[21,26],[22,26],[22,26],[22,25],[23,25],[24,25],[24,25],[25,25],[25,25],[25,25],[26,24],[26,24],[26,24],[27,24],[27,24],[28,24],[28,23],[28,23],[29,23],[30,23],[30,23],[30,23],[31,23],[31,22],[32,22],[32,22],[32,22],[32,22],[33,22],[33,22],[34,22],[34,22],[35,22],[36,22],[36,22],[37,22],[37,22],[37,22],[38,22],[38,21],[39,21],[39,21],[39,21],[40,21],[40,21],[41,21],[41,21],[42,21],[42,21],[43,21],[43,20],[43,20],[44,20],[44,20],[45,20],[45,20],[46,19],[46,19],[46,19],[46,19],[47,19],[47,19],[47,19],[48,19],[48,19],[49,18],[50,18],[50,18],[50,18],[51,18],[51,18],[51,18],[52,18],[52,18],[52,18],[53,18],[54,18],[54,18],[55,18],[55,18],[55,18],[56,18],[56,17],[56,17],[56,17],[57,17],[57,17],[58,17],[58,17],[58,17],[59,17],[59,17],[60,17],[60,17],[60,17],[60,17],[61,17],[61,17],[61,17],[62,17],[63,17],[63,17],[64,17],[64,17],[64,17],[65,17],[65,17],[66,17],[66,17],[66,17],[67,17],[68,17],[68,17],[68,17],[69,17],[69,17],[70,18],[71,18],[71,18],[71,18],[72,18],[72,18],[73,18],[73,19],[74,19],[74,19],[75,19],[75,19],[75,19],[76,19],[76,20],[76,20],[77,20],[77,20],[78,20],[78,20],[78,20],[78,20],[79,21],[79,21],[79,21],[80,21],[80,21],[80,21],[82,21],[82,22],[83,22],[84,22],[84,22],[84,23],[84,23],[85,23],[85,23],[86,23],[86,23],[86,23],[86,23],[87,24],[87,24],[87,24],[88,24],[88,24],[88,24],[88,24],[88,23],[88,23],[88,23],[88,22],[87,22],[87,22],[87,21],[86,21],[86,21],[86,21],[86,21],[85,21],[85,20],[84,20],[84,20],[84,20],[84,20],[83,19],[83,19],[82,19],[82,19],[82,18],[82,18],[81,18],[81,17],[80,17],[80,17],[80,17],[79,16],[79,16],[79,16],[78,16],[78,15],[77,15],[77,15],[77,15],[77,15],[76,15],[76,14],[76,14],[75,14],[75,14],[74,14],[74,14],[73,13],[73,13],[73,13],[73,13],[72,13],[72,13],[72,12],[71,12],[71,12],[71,12],[71,12],[70,12],[69,12],[69,12],[69,12],[68,12],[68,11],[67,11],[67,11],[67,11],[67,11],[66,11],[66,11],[65,11],[65,10],[65,10],[65,10],[64,10],[64,10],[63,10],[63,10],[62,10],[62,10],[61,10],[61,10],[61,10],[61,10],[60,10],[60,10],[59,10],[59,10],[59,10],[59,10],[58,10],[58,10],[57,10],[57,10],[57,10],[56,10],[56,10],[56,10],[55,10],[55,10],[55,10],[54,10],[54,11],[54,11],[13,21]],
+                'mooncurse' : [[12,21],[11,21],[11,21],[11,22],[11,22],[11,22],[11,23],[11,23],[11,24],[11,24],[11,24],[11,24],[11,25],[11,25],[12,25],[12,25],[12,25],[13,26],[13,26],[13,26],[13,26],[14,26],[14,26],[14,26],[15,26],[15,26],[16,26],[16,26],[17,26],[17,26],[17,26],[17,26],[18,26],[18,26],[19,25],[19,25],[19,25],[20,25],[21,24],[21,24],[22,24],[22,23],[22,23],[23,23],[23,23],[24,23],[25,23],[25,23],[26,23],[26,23],[27,22],[27,22],[28,22],[28,21],[29,21],[30,21],[30,21],[30,21],[31,20],[32,20],[32,20],[32,20],[32,20],[33,20],[33,20],[34,20],[34,20],[34,19],[35,19],[36,19],[37,19],[37,19],[38,18],[38,18],[38,18],[39,18],[40,18],[40,17],[41,17],[41,17],[41,17],[42,16],[43,16],[44,16],[44,16],[44,16],[45,16],[46,15],[46,15],[47,15],[47,15],[47,15],[47,15],[48,15],[48,15],[49,15],[49,15],[50,14],[50,14],[50,14],[51,14],[52,14],[52,14],[53,14],[54,14],[54,14],[54,14],[55,14],[55,14],[55,14],[56,14],[56,13],[56,13],[57,13],[57,13],[58,13],[58,13],[58,13],[59,13],[59,13],[60,13],[61,13],[62,13],[63,14],[63,14],[63,14],[63,14],[64,14],[64,14],[65,14],[65,14],[66,15],[66,15],[67,15],[68,15],[69,15],[70,15],[70,16],[70,16],[71,17],[71,17],[72,17],[72,17],[73,18],[74,18],[74,18],[74,18],[75,18],[75,19],[76,19],[76,19],[77,19],[77,19],[78,20],[79,20],[79,21],[79,21],[80,21],[80,21],[81,22],[81,22],[82,22],[82,22],[83,22],[83,22],[84,23],[84,23],[85,23],[86,24],[86,24],[86,24],[87,24],[87,25],[88,25],[88,25],[88,25],[88,25],[88,25],[88,24],[88,24],[88,24],[88,23],[88,23],[88,23],[87,23],[87,22],[87,22],[87,21],[86,21],[86,21],[86,21],[86,20],[85,20],[85,20],[85,19],[85,19],[84,19],[84,19],[84,19],[84,18],[83,18],[83,18],[83,17],[82,17],[82,17],[82,17],[82,17],[81,17],[81,16],[81,16],[81,15],[81,15],[80,15],[80,15],[80,14],[80,14],[79,14],[79,13],[79,13],[78,13],[78,13],[78,13],[77,13],[77,13],[76,13],[76,13],[76,13],[76,12],[75,12],[75,12],[74,12],[74,12],[74,12],[74,12],[73,11],[73,11],[73,11],[72,11],[72,11],[71,10],[71,10],[71,10],[70,10],[70,10],[70,9],[70,9],[69,9],[69,9],[69,9],[68,8],[68,8],[67,8],[67,8],[66,8],[66,8],[66,8],[65,8],[65,8],[65,8],[64,7],[64,7],[64,7],[64,7],[63,7],[62,7],[62,7],[62,7],[62,7],[61,7],[61,7],[60,7],[60,6],[60,6],[59,6],[59,6],[58,6],[58,6],[57,6],[57,6],[57,6],[57,6],[56,6],[56,6],[56,6],[56,6],[55,6],[55,6],[55,6],[55,6],[54,6],[54,6],[53,6],[53,6],[53,6],[52,6],[52,6],[51,6],[51,6],[51,6],[50,6],[50,6],[50,6],[49,6],[49,6],[48,6],[12,21]],
+                'flat'      : [[12,18],[11,18],[11,18],[11,18],[11,19],[10,19],[10,19],[10,20],[10,20],[10,20],[10,20],[10,21],[10,22],[11,22],[11,22],[12,23],[12,23],[12,23],[12,23],[13,23],[13,23],[14,23],[14,23],[14,23],[14,23],[15,23],[16,23],[16,23],[16,23],[16,23],[17,23],[17,23],[17,23],[18,23],[18,23],[19,23],[19,23],[20,22],[20,22],[21,22],[21,22],[21,22],[22,21],[22,21],[23,21],[23,21],[23,21],[24,21],[24,21],[25,20],[25,20],[26,20],[26,20],[26,20],[27,20],[27,20],[28,19],[28,19],[28,19],[29,19],[30,19],[30,19],[31,19],[31,19],[32,19],[32,19],[33,19],[33,19],[33,19],[34,19],[35,18],[35,18],[36,18],[37,18],[38,18],[39,17],[39,17],[40,17],[41,17],[42,17],[42,17],[43,17],[44,16],[44,16],[45,16],[46,16],[46,16],[48,16],[49,15],[50,15],[50,15],[51,15],[52,15],[53,15],[53,15],[54,15],[55,15],[55,15],[56,15],[57,14],[58,14],[59,14],[60,14],[60,14],[61,13],[62,13],[63,13],[63,13],[64,13],[65,13],[65,13],[66,13],[66,13],[67,13],[67,13],[68,13],[69,12],[69,12],[70,12],[70,12],[71,12],[71,12],[72,12],[73,12],[73,12],[74,12],[75,12],[76,12],[76,12],[77,12],[77,12],[78,12],[78,12],[79,12],[79,12],[80,12],[80,12],[80,12],[81,12],[81,12],[82,12],[82,12],[83,12],[84,12],[85,12],[85,12],[85,12],[86,12],[86,12],[87,12],[87,12],[88,12],[88,12],[88,11],[87,11],[86,10],[86,10],[86,10],[85,10],[85,10],[85,9],[84,9],[84,9],[83,9],[83,8],[83,8],[82,8],[81,7],[81,7],[80,7],[80,7],[80,7],[79,7],[79,7],[78,6],[77,6],[77,6],[76,5],[76,5],[75,5],[75,5],[74,5],[74,5],[73,4],[73,4],[72,4],[71,4],[71,4],[71,4],[70,4],[69,3],[69,3],[69,3],[68,3],[68,3],[67,3],[67,3],[67,3],[12,18]],
+                'mooncurve' : [[12,24],[12,23],[12,24],[13,24],[13,24],[13,25],[13,25],[13,25],[13,25],[13,26],[13,26],[13,26],[14,27],[14,27],[14,27],[15,27],[15,27],[15,27],[16,27],[16,27],[16,27],[16,27],[17,27],[17,27],[18,27],[18,27],[18,27],[19,27],[19,27],[19,27],[20,27],[20,27],[21,27],[21,27],[21,27],[22,27],[22,27],[22,27],[23,27],[23,27],[23,27],[24,27],[24,27],[25,26],[25,26],[25,26],[26,26],[26,26],[27,26],[27,26],[27,26],[28,26],[28,26],[29,25],[29,25],[30,25],[31,25],[31,25],[32,25],[33,25],[33,25],[34,24],[34,24],[35,24],[35,24],[36,24],[36,24],[37,24],[38,24],[38,23],[38,23],[39,23],[39,23],[40,23],[40,23],[41,23],[41,23],[41,23],[42,23],[42,23],[43,23],[43,23],[44,23],[44,23],[45,22],[45,22],[46,22],[47,22],[47,22],[48,22],[48,22],[48,22],[49,22],[49,21],[49,21],[50,21],[50,21],[50,21],[50,21],[51,21],[52,21],[52,21],[52,21],[53,21],[53,21],[53,21],[54,21],[54,21],[54,21],[55,21],[56,21],[56,21],[56,21],[57,21],[57,21],[58,21],[59,21],[59,21],[60,21],[60,21],[60,21],[60,21],[61,21],[61,21],[62,21],[62,21],[62,21],[63,21],[63,21],[63,22],[64,22],[64,22],[64,22],[65,22],[65,22],[66,22],[66,23],[66,23],[67,23],[67,23],[68,23],[68,23],[68,23],[70,23],[70,24],[70,24],[70,24],[71,24],[71,24],[71,24],[72,24],[73,24],[73,24],[74,24],[75,25],[75,25],[75,25],[76,25],[76,25],[77,25],[77,25],[77,25],[78,25],[79,25],[79,25],[79,26],[79,26],[80,26],[81,26],[81,26],[82,27],[82,27],[82,27],[82,27],[83,27],[83,27],[84,27],[84,27],[84,27],[85,27],[85,28],[85,28],[86,28],[86,28],[86,28],[87,28],[87,28],[88,28],[89,29],[89,29],[89,29],[89,28],[89,28],[89,28],[89,28],[88,27],[88,27],[88,27],[87,27],[87,26],[87,26],[86,26],[86,26],[86,26],[86,26],[85,25],[85,25],[84,25],[84,24],[84,24],[83,24],[83,24],[82,24],[82,23],[82,23],[82,23],[81,22],[81,22],[80,22],[80,21],[80,21],[80,20],[79,20],[79,20],[79,20],[78,19],[78,19],[78,18],[77,18],[77,18],[76,18],[76,17],[76,17],[75,16],[74,16],[74,16],[73,15],[73,15],[73,15],[73,15],[72,15],[72,15],[71,15],[71,15],[71,14],[70,14],[70,14],[70,14],[69,14],[69,14],[69,14],[69,14],[68,14],[68,14],[68,14],[67,14],[67,14],[67,14],[67,14],[66,14],[66,14],[66,13],[65,13],[65,13],[65,13],[64,13],[64,13],[63,13],[63,13],[63,13],[63,13],[62,13],[62,12],[61,12],[61,12],[61,12],[60,12],[60,12],[59,12],[59,12],[59,12],[58,12],[58,12],[57,12],[57,11],[56,11],[56,11],[55,11],[55,11],[54,11],[54,11],[54,11],[53,11],[53,11],[52,11],[52,11],[52,11],[52,11],[51,11],[50,11],[50,11],[50,11],[49,11],[49,11],[48,11],[48,11],[48,11],[47,11],[47,11],[46,11],[46,12],[46,12],[46,12],[45,12],[45,12],[45,12],[12,24]],
+                'swordcurve' : [[12,20],[12,20],[12,21],[12,21],[11,22],[11,22],[11,22],[11,23],[11,23],[11,23],[11,23],[11,24],[11,24],[11,24],[11,25],[11,25],[11,25],[11,25],[11,25],[12,26],[12,26],[12,26],[12,26],[13,26],[13,27],[13,27],[14,27],[14,27],[14,27],[15,27],[15,27],[16,27],[16,27],[16,27],[16,27],[17,27],[17,27],[18,27],[18,27],[18,27],[18,27],[19,26],[19,26],[19,26],[20,26],[20,26],[20,26],[21,26],[21,25],[21,25],[22,25],[22,25],[22,25],[23,24],[23,24],[24,24],[24,24],[25,24],[25,24],[26,24],[26,23],[27,23],[28,23],[28,23],[28,23],[28,22],[29,22],[30,22],[30,22],[30,22],[31,21],[31,21],[31,21],[32,21],[32,21],[33,21],[33,21],[33,21],[33,21],[34,21],[34,20],[34,20],[35,20],[35,20],[35,20],[36,20],[36,20],[36,19],[36,19],[37,19],[37,19],[38,19],[38,18],[39,18],[40,18],[40,18],[40,18],[41,18],[41,17],[41,17],[42,17],[42,17],[42,17],[43,17],[43,16],[44,16],[44,16],[45,16],[45,16],[46,16],[46,15],[47,15],[47,15],[48,15],[48,15],[48,14],[49,14],[49,14],[49,14],[50,14],[51,14],[51,13],[52,13],[52,13],[53,13],[53,13],[54,13],[54,13],[55,13],[55,12],[56,12],[56,12],[56,12],[57,12],[57,12],[58,12],[59,12],[60,12],[61,12],[61,12],[61,12],[62,12],[62,12],[63,12],[64,12],[64,12],[65,12],[65,12],[66,12],[66,12],[66,12],[67,12],[68,12],[69,12],[70,12],[70,12],[70,12],[71,12],[71,13],[71,13],[72,13],[72,13],[73,13],[73,13],[74,13],[74,13],[75,14],[75,14],[75,14],[76,14],[76,14],[77,15],[77,15],[78,15],[79,16],[79,16],[79,16],[80,16],[80,16],[81,16],[83,17],[83,17],[84,17],[85,18],[85,18],[85,18],[86,18],[86,18],[87,19],[87,19],[87,19],[87,19],[88,19],[88,19],[88,19],[88,19],[87,19],[87,19],[87,19],[86,19],[86,18],[86,18],[85,18],[85,17],[85,17],[84,17],[84,16],[84,16],[84,15],[83,15],[83,14],[83,14],[83,14],[82,14],[81,13],[81,13],[80,12],[80,12],[79,11],[79,11],[78,10],[78,10],[77,9],[77,9],[76,8],[76,8],[76,8],[76,7],[76,7],[76,7],[75,6],[75,6],[75,6],[75,5],[74,5],[74,4],[74,4],[73,4],[73,4],[73,4],[72,4],[72,4],[72,4],[71,4],[71,3],[71,3],[70,3],[70,3],[70,3],[70,2],[69,2],[69,2],[69,2],[68,2],[68,2],[67,2],[67,2],[66,2],[66,2],[66,2],[66,2],[65,2],[65,2],[64,2],[64,2],[64,2],[64,2],[63,2],[63,2],[62,2],[62,2],[62,2],[61,2],[61,2],[61,2],[60,2],[60,2],[60,2],[60,2],[59,2],[59,2],[59,2],[59,2],[58,2],[57,3],[57,3],[57,3],[56,3],[12,20]]
+            };
+            return paths[type] || paths['natural'];
+        }
+        // Draw eyebrow shape
+        function drawEyebrowShape(points) {
+            ctx.fillStyle = '#3d2914';
+            ctx.strokeStyle = '#2d1f0a';
+            ctx.lineWidth = settings.thickness;
+            ctx.lineJoin = 'round';
+            
+            //console.log("drawEyebrowShape");
+            //console.log(points);
+
+            ctx.beginPath();
+            ctx.moveTo(points[0][0], points[0][1]);
+            
+            for (let i = 1; i < points.length; i++) {
+                ctx.lineTo(points[i][0], points[i][1]);
+            }
+            
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+            
+        // Convert custom drawing to template format (same as built-in templates)
+        function convertCustomDrawingToTemplateFormat(customPaths) {
+            console.log("convertCustomDrawingToTemplateFormat");
+            console.log(customPaths);
+
+            if (!customPaths || customPaths.length === 0) return [];
+
+            
+
+            // Find the bounding box of all paths
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            
+            customPaths.forEach(path => {
+                if (path.length < 2) return;
+                
+                path.forEach(point => {
+                    minX = Math.min(minX, point.x);
+                    minY = Math.min(minY, point.y);
+                    maxX = Math.max(maxX, point.x);
+                    maxY = Math.max(maxY, point.y);
+                });
+            });
+            
+            // Calculate dimensions
+            const width = maxX - minX;
+            const height = maxY - minY;
+            
+            // Avoid division by zero
+            if (width === 0 || height === 0) return [];
+            
+            // Convert to template coordinate system (-45 to 45 for X, -20 to 20 for Y)
+            // This matches the coordinate system used by built-in templates
+            const templatePoints = [];
+            
+            customPaths.forEach(path => {
+                if (path.length < 2) return;
+                
+                const convertedPath = [];
+                path.forEach(point => {
+                    // Normalize coordinates to 0-1 range
+                    const normalizedX = (point.x - minX) / width;
+                    const normalizedY = (point.y - minY) / height;
+                    
+                    // Convert to template coordinate system
+                    // X: -45 to 45 (90 units wide)
+                    // Y: -20 to 20 (40 units tall)
+                    const templateX = normalizedX * 90 - 45;
+                    const templateY = normalizedY * 40 - 20;
+                    
+                    convertedPath.push([templateX, templateY]);
+                });
+                
+                templatePoints.push(...convertedPath);
+            });
+            
+            return templatePoints;
+        }
+
+        // Initialize the app
+        init();
+    </script>
+</body>
+</html>
